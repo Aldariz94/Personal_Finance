@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Adult, DB, Dictamen, Estado, Intervention, Interview, Permission, Prioridad, RespuestaTipo, Student, Ticket, User } from '../types';
+import type { Adult, DB, Dictamen, Rol, Estado, Intervention, Interview, Permission, Prioridad, RespuestaTipo, Student, Ticket, User } from '../types';
 import { createSeed, DB_VERSION } from '../data/seed';
 import { courseLabel, courseName, LAST_COURSE } from './courses';
 import { uid } from './utils';
@@ -27,6 +27,13 @@ export interface Toast {
   text: string;
   tone: 'success' | 'info' | 'error';
 }
+
+/** Cambio en los participantes del caso producto de una entrevista. */
+export type ParticipantChange =
+  | { kind: 'none' }
+  | { kind: 'student'; studentId: string; rol: Rol }
+  | { kind: 'adult'; adultId: string; rol: Rol | null }
+  | { kind: 'newAdult'; adult: Omit<Adult, 'id'>; rol: Rol | null };
 
 export interface NewTicketInput {
   titulo: string;
@@ -58,7 +65,11 @@ interface Store {
   addDictamen: (ticketId: string, conclusion: string, medidas: string) => void;
   addIntervention: (ticketId: string, dictamenId: string, tipo: RespuestaTipo, text: string) => void;
   resolveJointReview: (ticketId: string, interventionId: string) => void;
-  addInterview: (ticketId: string, data: Omit<Interview, 'id' | 'responsableId' | 'responsableName'>) => void;
+  addInterview: (
+    ticketId: string,
+    data: Omit<Interview, 'id' | 'responsableId' | 'responsableName' | 'rolEnCaso' | 'cambio' | 'rolAnterior'>,
+    change?: ParticipantChange,
+  ) => void;
   promoteStudent: (studentId: string, mode: 'promote' | 'repeat') => string;
   undoPromotion: (studentId: string) => void;
   saveUser: (user: User) => void;
@@ -209,13 +220,60 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       activity: [...t.activity, activity('Revisión conjunta con Dirección marcada como realizada')],
     }));
 
-  const addInterview: Store['addInterview'] = (ticketId, data) => {
-    const iv: Interview = { ...data, id: uid('en'), responsableId: me.id, responsableName: me.nombre };
-    patchTicket(ticketId, (t) => ({
-      ...t,
-      interviews: [...t.interviews, iv],
-      activity: [...t.activity, activity(`Entrevista registrada (${data.tipo}): ${data.entrevistado}`)],
-    }));
+  const addInterview: Store['addInterview'] = (ticketId, data, change = { kind: 'none' }) => {
+    setDb((d) => {
+      let adults = d.adults;
+      const tickets = d.tickets.map((t) => {
+        if (t.id !== ticketId) return t;
+        const iv: Interview = { ...data, id: uid('en'), responsableId: me.id, responsableName: me.nombre };
+        const entries = [activity(`Entrevista registrada (${data.tipo}): ${data.entrevistado}`)];
+        let students = t.students;
+        let tAdults = t.adults;
+
+        if (change.kind === 'student') {
+          const prev = t.students.find((s) => s.studentId === change.studentId);
+          iv.rolEnCaso = change.rol;
+          if (!prev) {
+            const st = d.students.find((s) => s.id === change.studentId);
+            const h = st?.history.find((x) => x.year === t.year) ?? st?.history[st.history.length - 1];
+            students = [...students, { studentId: change.studentId, rol: change.rol, courseLabel: courseLabel(h?.courseIndex ?? t.courseIndex, t.year) }];
+            iv.cambio = 'nuevo';
+            entries.push(activity(`Nuevo participante (${change.rol}): ${data.entrevistado}`));
+          } else if (prev.rol !== change.rol) {
+            students = students.map((s) => (s.studentId === change.studentId ? { ...s, rol: change.rol } : s));
+            iv.cambio = 'rol';
+            iv.rolAnterior = prev.rol;
+            entries.push(activity(`Rol de ${data.entrevistado} cambiado de "${prev.rol}" a "${change.rol}"`));
+          }
+        }
+
+        if (change.kind === 'adult' || change.kind === 'newAdult') {
+          let adultId: string;
+          if (change.kind === 'newAdult') {
+            const na: Adult = { ...change.adult, id: uid('a') };
+            adults = [...adults, na];
+            adultId = na.id;
+          } else adultId = change.adultId;
+          const prev = t.adults.find((a) => a.adultId === adultId);
+          if (change.rol) {
+            iv.rolEnCaso = change.rol;
+            if (!prev) {
+              tAdults = [...tAdults, { adultId, rol: change.rol }];
+              iv.cambio = 'nuevo';
+              entries.push(activity(`Nuevo participante (${change.rol}): ${data.entrevistado}`));
+            } else if (prev.rol !== change.rol) {
+              tAdults = tAdults.map((a) => (a.adultId === adultId ? { ...a, rol: change.rol! } : a));
+              iv.cambio = 'rol';
+              iv.rolAnterior = prev.rol;
+              entries.push(activity(`Rol de ${data.entrevistado} cambiado de "${prev.rol}" a "${change.rol}"`));
+            }
+          }
+        }
+
+        return { ...t, students, adults: tAdults, interviews: [...t.interviews, iv], activity: [...t.activity, ...entries] };
+      });
+      return { ...d, adults, tickets };
+    });
   };
 
   const promoteStudent = (studentId: string, mode: 'promote' | 'repeat'): string => {

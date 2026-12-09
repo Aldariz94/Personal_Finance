@@ -108,6 +108,11 @@ export interface Interview {
   motivo: string;
   resumen: string;
   acuerdos: string;
+  /** Rol de la persona entrevistada en el caso (si participa). */
+  rolEnCaso?: Rol;
+  /** Cómo cambió su participación a raíz de la entrevista. */
+  cambio?: 'nuevo' | 'rol';
+  rolAnterior?: Rol;
 }
 
 export interface ActivityEntry {

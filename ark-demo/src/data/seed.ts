@@ -15,7 +15,7 @@ import { COURSES, courseLabel } from '../lib/courses';
 import { PERFIL_TEMPLATES } from '../lib/permissions';
 import { formatRut, toISODate } from '../lib/utils';
 
-export const DB_VERSION = 10;
+export const DB_VERSION = 11;
 
 /* ---------- PRNG determinista para datos reproducibles ---------- */
 function mulberry32(seed: number) {
@@ -447,6 +447,14 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       return clamp(d).toISOString();
     };
     const director = user('u1');
+    const rolOf = (ent: string): Rol | undefined => {
+      if (ent.startsWith('s:')) {
+        const [, c, n] = ent.split(':');
+        return def.st.find(([cc, nn]) => cc === Number(c) && nn === Number(n))?.[2];
+      }
+      if (ent.startsWith('a:')) return def.ad.find(([id]) => id === ent.slice(2))?.[1];
+      return undefined;
+    };
     const encargada = user('u2');
 
     const t: Ticket = {
@@ -500,6 +508,7 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
           motivo: e.motivo,
           resumen: e.resumen,
           acuerdos: e.acuerdos,
+          rolEnCaso: rolOf(e.ent),
         };
       }),
       activity: [{ id: `${tid}_ac0`, at: clamp(createdAt).toISOString(), userName: creator.nombre, text: 'Ticket creado' }],

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { CalendarClock, Lock, MessageSquareText, Plus, UserRound } from 'lucide-react';
-import { useStore } from '../lib/store';
-import type { InterviewTipo, Ticket } from '../types';
+import { ArrowRight, CalendarClock, Lock, MessageSquareText, Plus, UserPlus, UserRound } from 'lucide-react';
+import { useStore, type ParticipantChange } from '../lib/store';
+import { COURSES, courseName } from '../lib/courses';
+import { ROLES, type InterviewTipo, type Rol, type Ticket } from '../types';
 import { cx, fmtDateTime, toLocalInput } from '../lib/utils';
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Textarea } from './ui';
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, RolBadge, Select, Textarea } from './ui';
 
 export const TIPO_LABEL: Record<InterviewTipo, string> = {
   Alumno: 'Estudiante',
@@ -23,11 +24,14 @@ interface Candidate {
   detalle: string;
   tipo: InterviewTipo;
   grupo: 'Estudiantes del caso' | 'Apoderados' | 'Docentes y funcionarios';
+  ref: { kind: 'student' | 'adult'; id: string };
+  /** Rol actual en el caso; undefined si aún no participa. */
+  rol?: Rol;
 }
 
 const OTRA = '__otra__';
 
-const emptyForm = () => ({ who: '', otroNombre: '', otroTipo: 'Apoderado' as InterviewTipo, fecha: toLocalInput(new Date()), motivo: '', resumen: '', acuerdos: '' });
+const emptyForm = () => ({ who: '', rol: '' as Rol | '', otroNombre: '', otroDetalle: '', otroStudentId: '', otroLinked: '', otroTipo: 'Apoderado' as InterviewTipo, fecha: toLocalInput(new Date()), motivo: '', resumen: '', acuerdos: '' });
 
 export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSeeReserved: boolean }) {
   const { db, can, student, adult, addInterview, notify } = useStore();
@@ -40,7 +44,7 @@ export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSe
     const studentIds = ticket.students.map((s) => s.studentId);
     ticket.students.forEach((ts) => {
       const s = student(ts.studentId);
-      if (s) list.push({ key: `s:${s.id}`, nombre: `${s.nombres} ${s.apellidos}`, detalle: `${ts.courseLabel} · ${ts.rol}`, tipo: 'Alumno', grupo: 'Estudiantes del caso' });
+      if (s) list.push({ key: `s:${s.id}`, nombre: `${s.nombres} ${s.apellidos}`, detalle: ts.courseLabel, tipo: 'Alumno', grupo: 'Estudiantes del caso', ref: { kind: 'student', id: s.id }, rol: ts.rol });
     });
     const adultIds = new Set<string>();
     ticket.adults.forEach((ta) => {
@@ -52,19 +56,21 @@ export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSe
         list.push({
           key: `a:${a.id}`,
           nombre: a.nombre,
-          detalle: `${linked ? `Apoderado/a de ${linked.nombres.split(' ')[0]} ${linked.apellidos.split(' ')[0]}` : 'Apoderado/a'} · ${ta.rol}`,
+          detalle: linked ? `Apoderado/a de ${linked.nombres.split(' ')[0]} ${linked.apellidos.split(' ')[0]}` : 'Apoderado/a',
           tipo: 'Apoderado',
           grupo: 'Apoderados',
+          ref: { kind: 'adult', id: a.id },
+          rol: ta.rol,
         });
       } else {
-        list.push({ key: `a:${a.id}`, nombre: a.nombre, detalle: `${a.tipo} · ${ta.rol}`, tipo: 'Docente', grupo: 'Docentes y funcionarios' });
+        list.push({ key: `a:${a.id}`, nombre: a.nombre, detalle: a.tipo, tipo: 'Docente', grupo: 'Docentes y funcionarios', ref: { kind: 'adult', id: a.id }, rol: ta.rol });
       }
     });
     db.adults
       .filter((a) => a.tipo === 'Apoderado/a' && a.linkedStudentId && studentIds.includes(a.linkedStudentId) && !adultIds.has(a.id))
       .forEach((a) => {
         const s = student(a.linkedStudentId!)!;
-        list.push({ key: `a:${a.id}`, nombre: a.nombre, detalle: `Apoderado/a de ${s.nombres.split(' ')[0]} ${s.apellidos.split(' ')[0]}`, tipo: 'Apoderado', grupo: 'Apoderados' });
+        list.push({ key: `a:${a.id}`, nombre: a.nombre, detalle: `Apoderado/a de ${s.nombres.split(' ')[0]} ${s.apellidos.split(' ')[0]} (registrado/a)`, tipo: 'Apoderado', grupo: 'Apoderados', ref: { kind: 'adult', id: a.id } });
       });
     return list;
   }, [ticket, db.adults, student, adult]);
@@ -76,21 +82,73 @@ export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSe
 
   const interviews = [...ticket.interviews].sort((a, b) => b.fecha.localeCompare(a.fecha));
 
+  const caseStudents = ticket.students.map((ts) => student(ts.studentId)).filter((x): x is NonNullable<typeof x> => !!x);
+  const otherStudents = db.students
+    .filter((x) => !x.egresado && !ticket.students.some((ts) => ts.studentId === x.id))
+    .sort((a, b) => a.history[a.history.length - 1].courseIndex - b.history[b.history.length - 1].courseIndex || a.apellidos.localeCompare(b.apellidos));
+
+  /** ¿Puede quedar sin rol? Solo adultos (p. ej. un apoderado que entrega antecedentes). Un estudiante siempre tiene rol. */
+  const rolOptional = selected ? selected.tipo !== 'Alumno' && !selected.rol : isOther && form.otroTipo !== 'Alumno';
+
+  const rolHint = (() => {
+    const r = form.rol;
+    if (selected?.rol) {
+      if (!r || r === selected.rol) return { text: `Participa en el caso como ${selected.rol}.`, tone: 'slate' };
+      return { text: `Su rol en el caso cambiará de "${selected.rol}" a "${r}".`, tone: 'amber' };
+    }
+    if (!selected && !isOther) return null;
+    if (r) return { text: `Se agregará al caso como nuevo/a ${r === 'Testigo' ? 'testigo' : r.toLowerCase()}.`, tone: 'emerald' };
+    return { text: 'Se registra la entrevista sin agregarlo/a como participante del caso.', tone: 'slate' };
+  })();
+
   const submit = () => {
-    const nombre = selected ? `${selected.nombre}${selected.tipo === 'Alumno' ? '' : ` (${selected.detalle.split(' · ')[0]})`}` : form.otroNombre.trim();
+    let nombre = '';
+    let change: ParticipantChange = { kind: 'none' };
+    const rol = form.rol || null;
+
+    if (selected) {
+      nombre = `${selected.nombre}${selected.tipo === 'Alumno' ? '' : ` (${selected.detalle.replace(' (registrado/a)', '')})`}`;
+      const finalRol = rol ?? selected.rol ?? null;
+      if (selected.ref.kind === 'student') change = { kind: 'student', studentId: selected.ref.id, rol: finalRol as Rol };
+      else change = { kind: 'adult', adultId: selected.ref.id, rol: finalRol };
+    } else if (isOther) {
+      if (form.otroTipo === 'Alumno') {
+        const st = student(form.otroStudentId);
+        if (!st) return notify('Seleccione al estudiante entrevistado.', 'error');
+        if (!rol) return notify('Indique el rol del estudiante en el caso.', 'error');
+        nombre = `${st.nombres} ${st.apellidos}`;
+        change = { kind: 'student', studentId: st.id, rol };
+      } else {
+        if (form.otroNombre.trim().length < 3) return notify('Escriba el nombre de la persona entrevistada.', 'error');
+        const linked = form.otroLinked ? student(form.otroLinked) : undefined;
+        const isApod = form.otroTipo === 'Apoderado';
+        nombre = `${form.otroNombre.trim()} (${isApod ? (linked ? `Apoderado/a de ${linked.nombres.split(' ')[0]} ${linked.apellidos.split(' ')[0]}` : 'Apoderado/a') : form.otroDetalle.trim() || 'Docente / Funcionario'})`;
+        change = {
+          kind: 'newAdult',
+          adult: {
+            nombre: form.otroNombre.trim(),
+            tipo: isApod ? 'Apoderado/a' : 'Docente',
+            detalle: !isApod && form.otroDetalle.trim() ? form.otroDetalle.trim() : undefined,
+            linkedStudentId: isApod && linked ? linked.id : undefined,
+          },
+          rol,
+        };
+      }
+    }
     if (!tipo || !nombre) return notify('Seleccione a la persona entrevistada.', 'error');
     if (!form.resumen.trim()) return notify('Escriba el resumen de la entrevista.', 'error');
-    addInterview(ticket.id, {
-      tipo,
-      entrevistado: nombre,
-      fecha: new Date(form.fecha).toISOString(),
-      motivo: form.motivo.trim() || '—',
-      resumen: form.resumen.trim(),
-      acuerdos: form.acuerdos.trim() || '—',
-    });
+    addInterview(
+      ticket.id,
+      { tipo, entrevistado: nombre, fecha: new Date(form.fecha).toISOString(), motivo: form.motivo.trim() || '—', resumen: form.resumen.trim(), acuerdos: form.acuerdos.trim() || '—' },
+      change,
+    );
     setForm(emptyForm());
     setShowForm(false);
-    notify('Entrevista agregada a la bitácora.');
+    notify(
+      change.kind !== 'none' && change.rol && !(selected?.rol)
+        ? `Entrevista registrada. ${nombre.split(' (')[0]} se agregó al caso como ${change.rol}.`
+        : 'Entrevista agregada a la bitácora.',
+    );
   };
 
   return (
@@ -120,7 +178,13 @@ export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSe
         <div className="border-b border-slate-100 bg-slate-50 p-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="¿A quién se entrevista?" required className="sm:col-span-2">
-              <Select value={form.who} onChange={(e) => setForm({ ...form, who: e.target.value })}>
+              <Select
+                value={form.who}
+                onChange={(e) => {
+                  const c = candidates.find((x) => x.key === e.target.value);
+                  setForm({ ...form, who: e.target.value, rol: c?.rol ?? '' });
+                }}
+              >
                 <option value="">Seleccione a la persona…</option>
                 {grupos.map((g) => {
                   const items = candidates.filter((c) => c.grupo === g);
@@ -129,6 +193,7 @@ export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSe
                       {items.map((c) => (
                         <option key={c.key} value={c.key}>
                           {c.nombre} — {c.detalle}
+                          {c.rol ? ` · ${c.rol}` : ''}
                         </option>
                       ))}
                     </optgroup>
@@ -145,11 +210,8 @@ export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSe
 
             {isOther && (
               <>
-                <Field label="Nombre de la persona" required className="sm:col-span-2">
-                  <Input value={form.otroNombre} onChange={(e) => setForm({ ...form, otroNombre: e.target.value })} placeholder="Ej: Padre de la estudiante afectada" />
-                </Field>
                 <Field label="Calidad" required>
-                  <Select value={form.otroTipo} onChange={(e) => setForm({ ...form, otroTipo: e.target.value as InterviewTipo })}>
+                  <Select value={form.otroTipo} onChange={(e) => setForm({ ...form, otroTipo: e.target.value as InterviewTipo, rol: e.target.value === 'Alumno' ? 'Testigo' : form.rol })}>
                     {(Object.keys(TIPO_LABEL) as InterviewTipo[]).map((t) => (
                       <option key={t} value={t}>
                         {TIPO_LABEL[t]}
@@ -157,7 +219,97 @@ export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSe
                     ))}
                   </Select>
                 </Field>
+                {form.otroTipo === 'Alumno' ? (
+                  <Field label="Estudiante" required className="sm:col-span-2">
+                    <Select value={form.otroStudentId} onChange={(e) => setForm({ ...form, otroStudentId: e.target.value })}>
+                      <option value="">Seleccione estudiante…</option>
+                      {COURSES.map((c, ci) => {
+                        const items = otherStudents.filter((x) => x.history[x.history.length - 1].courseIndex === ci);
+                        return items.length ? (
+                          <optgroup key={c} label={c}>
+                            {items.map((x) => (
+                              <option key={x.id} value={x.id}>
+                                {x.apellidos}, {x.nombres} · {x.rut}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ) : null;
+                      })}
+                    </Select>
+                  </Field>
+                ) : (
+                  <>
+                    <Field label="Nombre completo" required>
+                      <Input value={form.otroNombre} onChange={(e) => setForm({ ...form, otroNombre: e.target.value })} placeholder="Ej: Pablo Herrera Soto" />
+                    </Field>
+                    {form.otroTipo === 'Apoderado' ? (
+                      <Field label="Apoderado/a de">
+                        <Select value={form.otroLinked} onChange={(e) => setForm({ ...form, otroLinked: e.target.value })}>
+                          <option value="">— Sin vincular —</option>
+                          {caseStudents.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.nombres} {x.apellidos} ({courseName(x.history[x.history.length - 1].courseIndex)})
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                    ) : (
+                      <Field label="Cargo">
+                        <Input value={form.otroDetalle} onChange={(e) => setForm({ ...form, otroDetalle: e.target.value })} placeholder="Ej: Profesora de Historia" />
+                      </Field>
+                    )}
+                  </>
+                )}
               </>
+            )}
+
+            {(selected || isOther) && (
+              <div className="rounded-lg border border-slate-200 bg-white p-3 sm:col-span-3">
+                <p className="mb-2 text-xs font-medium text-slate-700">
+                  Rol en el caso {!rolOptional && <span className="text-red-600">*</span>}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {ROLES.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setForm({ ...form, rol: r })}
+                      className={cx(
+                        'rounded-lg border px-3 py-1.5 text-sm font-medium transition',
+                        form.rol === r ? 'border-brand-800 bg-brand-800 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50',
+                      )}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                  {rolOptional && (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, rol: '' })}
+                      className={cx(
+                        'rounded-lg border px-3 py-1.5 text-sm font-medium transition',
+                        form.rol === '' ? 'border-brand-800 bg-brand-800 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50',
+                      )}
+                    >
+                      Sin rol (solo entrega antecedentes)
+                    </button>
+                  )}
+                </div>
+                {rolHint && (
+                  <p
+                    className={cx(
+                      'mt-2 flex items-center gap-1.5 text-xs',
+                      rolHint.tone === 'emerald' && 'text-emerald-700',
+                      rolHint.tone === 'amber' && 'text-amber-700',
+                      rolHint.tone === 'slate' && 'text-slate-500',
+                    )}
+                  >
+                    {rolHint.tone === 'emerald' && <UserPlus className="h-3.5 w-3.5" />}
+                    {rolHint.tone === 'amber' && <ArrowRight className="h-3.5 w-3.5" />}
+                    {rolHint.text}
+                  </p>
+                )}
+              </div>
             )}
 
             {tipo && (
@@ -206,8 +358,13 @@ export function InterviewLog({ ticket, canSeeReserved }: { ticket: Ticket; canSe
                       <span className="ml-auto text-xs text-slate-500">Responsable: {iv.responsableName}</span>
                     </header>
                     <div className="px-4 py-3">
-                      <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                      <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-900">
                         <UserRound className="h-4 w-4 text-slate-400" /> {iv.entrevistado}
+                        {iv.rolEnCaso && <RolBadge rol={iv.rolEnCaso} />}
+                        {iv.cambio === 'nuevo' && <Badge className="bg-emerald-50 text-emerald-800 ring-emerald-200">Nuevo en el caso</Badge>}
+                        {iv.cambio === 'rol' && iv.rolAnterior && (
+                          <Badge className="bg-amber-50 text-amber-800 ring-amber-200">Antes: {iv.rolAnterior}</Badge>
+                        )}
                       </p>
                       {iv.motivo && iv.motivo !== '—' && <p className="mt-0.5 text-xs text-slate-500">Motivo: {iv.motivo}</p>}
                       <p className="mt-2 text-sm leading-relaxed text-slate-700">{iv.resumen}</p>
