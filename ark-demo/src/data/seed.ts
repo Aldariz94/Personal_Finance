@@ -1,0 +1,481 @@
+import type {
+  Adult,
+  CourseYear,
+  DB,
+  Estado,
+  InterviewTipo,
+  Prioridad,
+  Rol,
+  Student,
+  Ticket,
+  User,
+} from '../types';
+import { COURSES, courseLabel } from '../lib/courses';
+import { PERFIL_TEMPLATES } from '../lib/permissions';
+import { formatRut, toISODate } from '../lib/utils';
+
+export const DB_VERSION = 4;
+
+/* ---------- PRNG determinista para datos reproducibles ---------- */
+function mulberry32(seed: number) {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const NOMBRES_F = ['Sofía', 'Isidora', 'Florencia', 'Agustina', 'Emilia', 'Trinidad', 'Josefa', 'Antonella', 'Martina', 'Catalina', 'Valentina', 'Fernanda', 'Constanza', 'Amanda', 'Maite', 'Javiera', 'Ignacia', 'Rocío', 'Colomba', 'Renata', 'Magdalena', 'Antonia', 'Paz', 'Julieta'];
+const NOMBRES_M = ['Benjamín', 'Vicente', 'Martín', 'Matías', 'Joaquín', 'Agustín', 'Tomás', 'Cristóbal', 'Maximiliano', 'Lucas', 'Gaspar', 'Felipe', 'Diego', 'José Tomás', 'Bastián', 'Alonso', 'Santiago', 'Ignacio', 'Clemente', 'Facundo', 'Emiliano', 'Juan Pablo', 'Mateo', 'León'];
+const SEGUNDOS_F = ['Ignacia', 'Paz', 'Belén', 'Isabel', 'Javiera', 'Antonia', 'Francisca', 'Victoria', 'Andrea', 'María'];
+const SEGUNDOS_M = ['Ignacio', 'Andrés', 'Alonso', 'José', 'Esteban', 'Francisco', 'Nicolás', 'Alberto', 'Antonio', 'Manuel'];
+const APELLIDOS = ['González', 'Muñoz', 'Rojas', 'Díaz', 'Pérez', 'Soto', 'Contreras', 'Silva', 'Martínez', 'Sepúlveda', 'Morales', 'Rodríguez', 'López', 'Fuentes', 'Hernández', 'Torres', 'Araya', 'Flores', 'Espinoza', 'Valenzuela', 'Castillo', 'Tapia', 'Reyes', 'Gutiérrez', 'Castro', 'Pizarro', 'Álvarez', 'Vásquez', 'Sánchez', 'Fernández', 'Carrasco', 'Cortés', 'Herrera', 'Núñez', 'Jara', 'Vergara', 'Rivera', 'Figueroa', 'Riquelme', 'Navarro', 'Aguilera', 'Bravo', 'Cárdenas', 'Vidal', 'Saavedra', 'Orellana', 'Guzmán', 'Bustos'];
+
+export const STUDENTS_PER_COURSE = 6;
+
+/* ---------- Usuarios ---------- */
+function seedUsers(): User[] {
+  return [
+    {
+      id: 'u1',
+      nombre: 'María Teresa Undurraga Lyon',
+      cargo: 'Directora',
+      email: 'direccion@colegiosanjose.cl',
+      perfil: 'Directora',
+      permissions: [...PERFIL_TEMPLATES.Directora],
+      activo: true,
+    },
+    {
+      id: 'u2',
+      nombre: 'Carolina Fuentes Ibáñez',
+      cargo: 'Encargada de Convivencia Escolar',
+      email: 'convivencia@colegiosanjose.cl',
+      perfil: 'Encargada de Convivencia',
+      permissions: [...PERFIL_TEMPLATES['Encargada de Convivencia']],
+      activo: true,
+    },
+    {
+      id: 'u3',
+      nombre: 'Jorge Muñoz Castillo',
+      cargo: 'Inspector de Patio',
+      email: 'inspectoria@colegiosanjose.cl',
+      perfil: 'Inspector / Informante',
+      permissions: [...PERFIL_TEMPLATES['Inspector / Informante']],
+      activo: true,
+    },
+    {
+      id: 'u4',
+      nombre: 'Daniela Rojas Méndez',
+      cargo: 'Psicóloga',
+      email: 'psicologia@colegiosanjose.cl',
+      perfil: 'Personalizado',
+      permissions: ['dashboard.view', 'tickets.create', 'tickets.view_own', 'tickets.view_all', 'interviews.manage', 'students.view'],
+      activo: true,
+    },
+    {
+      id: 'u5',
+      nombre: 'Roberto Alarcón Fierro',
+      cargo: 'Profesor Jefe 5° Básico A',
+      email: 'ralarcon@colegiosanjose.cl',
+      perfil: 'Inspector / Informante',
+      permissions: [...PERFIL_TEMPLATES['Inspector / Informante']],
+      activo: true,
+    },
+  ];
+}
+
+/* ---------- Estudiantes ---------- */
+function seedStudents(cy: number): Student[] {
+  const rand = mulberry32(20250301);
+  const pick = <T,>(arr: T[]) => arr[Math.floor(rand() * arr.length)];
+  const used = new Set<string>();
+  const students: Student[] = [];
+
+  COURSES.forEach((_, ci) => {
+    for (let n = 0; n < STUDENTS_PER_COURSE; n++) {
+      const female = (n + ci) % 2 === 0;
+      let nombres = '';
+      let apellidos = '';
+      do {
+        nombres = female ? `${pick(NOMBRES_F)} ${pick(SEGUNDOS_F)}` : `${pick(NOMBRES_M)} ${pick(SEGUNDOS_M)}`;
+        apellidos = `${pick(APELLIDOS)} ${pick(APELLIDOS)}`;
+      } while (used.has(nombres + apellidos) || apellidos.split(' ')[0] === apellidos.split(' ')[1]);
+      used.add(nombres + apellidos);
+
+      const birthYear = cy - 5 - ci;
+      const birth = new Date(birthYear, Math.floor(rand() * 12), 1 + Math.floor(rand() * 27));
+      const rutNum = 19_000_000 + (birthYear - 2000) * 380_000 + Math.floor(rand() * 320_000);
+
+      const history: CourseYear[] = [];
+      if (ci > 0) history.push({ year: cy - 1, courseIndex: ci - 1, situacion: 'Promovido/a' });
+      history.push({ year: cy, courseIndex: ci, situacion: 'Matriculado/a' });
+
+      students.push({
+        id: `s${ci}_${n}`,
+        rut: formatRut(rutNum),
+        nombres,
+        apellidos,
+        fechaNacimiento: toISODate(birth),
+        history,
+        egresado: false,
+      });
+    }
+  });
+
+  // Caso de repitencia: 8° Básico A el año anterior y nuevamente este año
+  const rep = students.find((s) => s.id === 's9_5');
+  if (rep) {
+    rep.history = [
+      { year: cy - 1, courseIndex: 9, situacion: 'Repitente' },
+      { year: cy, courseIndex: 9, situacion: 'Matriculado/a' },
+    ];
+  }
+  return students;
+}
+
+/* ---------- Adultos (funcionarios y apoderados) ---------- */
+function seedAdults(): Adult[] {
+  return [
+    { id: 'a1', nombre: 'Andrea Salinas Peña', tipo: 'Docente', detalle: 'Profesora de Lenguaje · Profesora Jefe 7° Básico A', rut: formatRut(13_482_117) },
+    { id: 'a2', nombre: 'Rodrigo Vergara Lillo', tipo: 'Docente', detalle: 'Profesor de Educación Física', rut: formatRut(15_220_904) },
+    { id: 'a3', nombre: 'Patricia Morales Cid', tipo: 'Asistente de la Educación', detalle: 'Asistente de aula 1° Ciclo', rut: formatRut(12_771_350) },
+    { id: 'a4', nombre: 'Luis Cárcamo Toro', tipo: 'Otro personal', detalle: 'Auxiliar de servicios', rut: formatRut(10_985_442) },
+    { id: 'a5', nombre: 'Claudia Riquelme Vidal', tipo: 'Apoderado/a', telefono: '+56 9 8123 4471', linkedStudentId: 's8_2' },
+    { id: 'a6', nombre: 'Marcelo Pizarro Ortiz', tipo: 'Apoderado/a', telefono: '+56 9 7766 1290', linkedStudentId: 's3_1' },
+    { id: 'a7', nombre: 'Verónica Tapia Araya', tipo: 'Apoderado/a', telefono: '+56 9 9455 0032', linkedStudentId: 's11_0' },
+    { id: 'a8', nombre: 'Francisco Bravo Lagos', tipo: 'Docente', detalle: 'Profesor de Matemática · Profesor Jefe 2° Medio A', rut: formatRut(16_330_871) },
+    { id: 'a9', nombre: 'Ximena Contreras Leiva', tipo: 'Directivo', detalle: 'Jefa de UTP', rut: formatRut(11_604_228) },
+    { id: 'a10', nombre: 'Gloria Navarro Espinoza', tipo: 'Apoderado/a', telefono: '+56 9 6234 8810', linkedStudentId: 's8_0' },
+    { id: 'a11', nombre: 'Fernanda Olivares Soto', tipo: 'Docente', detalle: 'Educadora de Párvulos Prekínder A', rut: formatRut(17_905_663) },
+    { id: 'a12', nombre: 'Javiera Muñoz Bustos', tipo: 'Apoderado/a', telefono: '+56 9 5012 7744', linkedStudentId: 's1_2' },
+    { id: 'a13', nombre: 'Cristián Gallardo Reyes', tipo: 'Apoderado/a', telefono: '+56 9 8890 1123', linkedStudentId: 's1_4' },
+  ];
+}
+
+/* ---------- Tickets ---------- */
+interface InterviewDef {
+  d: number; // días después del incidente
+  tipo: InterviewTipo;
+  ent: string; // 's:8:0' estudiante · 'a:a10' adulto · texto libre
+  motivo: string;
+  resumen: string;
+  acuerdos: string;
+  by: string;
+}
+
+interface TicketDef {
+  date: Date;
+  course: number;
+  cat: string;
+  titulo: string;
+  desc: string;
+  lugar: string;
+  prio: Prioridad;
+  estado: Estado;
+  by: string;
+  st: [number, number, Rol][];
+  ad: [string, Rol][];
+  iv?: [number, string][];
+  en?: InterviewDef[];
+}
+
+function buildTickets(cy: number, students: Student[], adults: Adult[], users: User[]): Ticket[] {
+  const now = new Date();
+  const py = cy - 1;
+  const ago = (days: number, h = 10, m = 15) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - days);
+    d.setHours(h, m, 0, 0);
+    return d;
+  };
+  const fixed = (y: number, mo: number, day: number, h = 11, m = 0) => new Date(y, mo - 1, day, h, m);
+  const clamp = (d: Date) => (d.getTime() > now.getTime() - 3600_000 ? new Date(now.getTime() - 3600_000) : d);
+  const user = (id: string) => users.find((u) => u.id === id)!;
+  const sid = (c: number, n: number) => `s${c}_${n}`;
+  const studentById = (id: string) => students.find((s) => s.id === id)!;
+  const resolveEnt = (e: string) => {
+    if (e.startsWith('s:')) {
+      const [, c, n] = e.split(':');
+      const s = studentById(sid(Number(c), Number(n)));
+      return `${s.nombres} ${s.apellidos}`;
+    }
+    if (e.startsWith('a:')) {
+      const a = adults.find((x) => x.id === e.slice(2))!;
+      return `${a.nombre} (${a.tipo})`;
+    }
+    return e;
+  };
+  const labelFor = (studentId: string, year: number) => {
+    const s = studentById(studentId);
+    const h = s.history.find((x) => x.year === year) ?? s.history[s.history.length - 1];
+    return courseLabel(h.courseIndex, year);
+  };
+
+  const defs: TicketDef[] = [
+    {
+      date: fixed(py, 4, 8, 13, 40), course: 7, cat: 'Ciberacoso', prio: 'Alta', estado: 'Cerrado', by: 'u2',
+      titulo: 'Ciberacoso en grupo de WhatsApp del curso',
+      desc: 'Se detectan mensajes ofensivos y stickers editados con la imagen de una estudiante, difundidos en el grupo de WhatsApp del curso. La apoderada aporta capturas de pantalla.',
+      lugar: 'Redes sociales / fuera del establecimiento',
+      st: [[8, 0, 'Afectado/a'], [8, 1, 'Involucrado/a'], [8, 3, 'Involucrado/a'], [8, 4, 'Testigo']], ad: [['a10', 'Testigo']],
+      iv: [[1, 'Se instruye activar protocolo de ciberacoso conforme al Reglamento Interno. Priorizar contención de la estudiante afectada y citar a apoderados de involucrados dentro de 48 horas.'], [20, 'Se valida cierre del caso. Mantener monitoreo preventivo durante el semestre y reforzar unidad de ciudadanía digital en Orientación.']],
+      en: [
+        { d: 1, tipo: 'Alumno', ent: 's:8:0', motivo: 'Contención y relato de los hechos', resumen: 'La estudiante relata sentirse expuesta y avergonzada. Identifica a dos compañeros como autores del montaje.', acuerdos: 'Acompañamiento semanal con Psicología. Se resguarda su identidad en el curso.', by: 'u2' },
+        { d: 2, tipo: 'Apoderado', ent: 'a:a10', motivo: 'Información del protocolo', resumen: 'Se informa a la apoderada las medidas adoptadas. Manifiesta conformidad y aporta nuevas capturas.', acuerdos: 'Reunión de seguimiento en 15 días.', by: 'u2' },
+        { d: 3, tipo: 'Alumno', ent: 's:8:1', motivo: 'Descargos', resumen: 'Reconoce haber creado el sticker "como broma". Muestra arrepentimiento.', acuerdos: 'Medida formativa: trabajo de reflexión sobre convivencia digital y disculpas reparatorias.', by: 'u2' },
+      ],
+    },
+    {
+      date: fixed(py, 6, 17, 10, 20), course: 9, cat: 'Agresión física', prio: 'Alta', estado: 'Cerrado', by: 'u3',
+      titulo: 'Agresión física durante el recreo',
+      desc: 'Durante el segundo recreo se produce un empujón y golpe de puño entre estudiantes de 8° Básico. El inspector separa a los estudiantes y los deriva a Convivencia.',
+      lugar: 'Patio central',
+      st: [[9, 5, 'Involucrado/a'], [10, 2, 'Afectado/a']], ad: [['a4', 'Testigo']],
+      iv: [[1, 'Aplicar medida formativa y suspensión según gradualidad del RICE. Informar a ambas familias por escrito.']],
+      en: [
+        { d: 0, tipo: 'Alumno', ent: 's:10:2', motivo: 'Constatación y relato', resumen: 'Presenta enrojecimiento en pómulo. Se completa registro de accidente y se informa al apoderado.', acuerdos: 'Seguimiento por Inspectoría.', by: 'u2' },
+        { d: 1, tipo: 'Docente', ent: 'a:a4', motivo: 'Testimonio', resumen: 'El auxiliar confirma que la agresión fue iniciada por el estudiante involucrado.', acuerdos: '—', by: 'u2' },
+      ],
+    },
+    {
+      date: fixed(py, 8, 22, 13, 5), course: 3, cat: 'Conflicto entre pares', prio: 'Baja', estado: 'Cerrado', by: 'u3',
+      titulo: 'Conflicto en comedor por colación',
+      desc: 'Estudiante de 2° Básico refiere que un compañero le quitó la colación. Se media la situación en el momento.',
+      lugar: 'Comedor',
+      st: [[4, 1, 'Afectado/a']], ad: [['a3', 'Testigo']],
+    },
+    {
+      date: fixed(py, 10, 5, 9, 30), course: 11, cat: 'Vulneración de derechos', prio: 'Crítica', estado: 'Derivado', by: 'u2',
+      titulo: 'Sospecha de vulneración de derechos – derivación a OPD',
+      desc: 'Profesor jefe informa cambios conductuales, descuido en higiene y relato de situaciones complejas en el hogar. Se activa protocolo de vulneración de derechos.',
+      lugar: 'Sala de clases',
+      st: [[12, 3, 'Afectado/a']], ad: [['a8', 'Testigo']],
+      iv: [[0, 'Activar protocolo de vulneración de derechos de inmediato. Derivar a OPD dentro de 24 horas y resguardar confidencialidad absoluta. Informar a Dirección cada avance.']],
+      en: [
+        { d: 0, tipo: 'Alumno', ent: 's:12:3', motivo: 'Escucha activa', resumen: 'Se realiza entrevista de primera acogida sin indagar detalles, según protocolo.', acuerdos: 'Derivación a OPD. Acompañamiento de Psicología.', by: 'u2' },
+        { d: 1, tipo: 'Docente', ent: 'a:a8', motivo: 'Antecedentes del curso', resumen: 'El profesor describe baja en rendimiento e inasistencias desde agosto.', acuerdos: 'Registro semanal de asistencia y observaciones.', by: 'u2' },
+      ],
+    },
+    {
+      date: fixed(py, 11, 12, 11, 45), course: 7, cat: 'Acoso escolar', prio: 'Media', estado: 'Cerrado', by: 'u3',
+      titulo: 'Burlas reiteradas en clase de Educación Física',
+      desc: 'El profesor de Educación Física informa burlas reiteradas hacia un estudiante durante actividades deportivas.',
+      lugar: 'Gimnasio',
+      st: [[8, 5, 'Afectado/a'], [8, 0, 'Testigo']], ad: [['a2', 'Testigo']],
+    },
+    /* ---------------- Año en curso ---------------- */
+    {
+      date: ago(240, 12, 10), course: 8, cat: 'Conflicto entre pares', prio: 'Media', estado: 'Cerrado', by: 'u3',
+      titulo: 'Discusión y empujones al cambio de hora',
+      desc: 'Dos estudiantes discuten y se empujan al cambio de hora. Se conversa con ambos en Inspectoría.',
+      lugar: 'Pasillo 2° piso',
+      st: [[8, 0, 'Involucrado/a'], [8, 2, 'Afectado/a']], ad: [],
+      en: [{ d: 1, tipo: 'Alumno', ent: 's:8:0', motivo: 'Mediación', resumen: 'Ambos estudiantes reconocen la falta y se disculpan.', acuerdos: 'Compromiso de buena convivencia.', by: 'u2' }],
+    },
+    {
+      date: ago(95, 19, 30), course: 8, cat: 'Conflicto apoderado – funcionario', prio: 'Alta', estado: 'En seguimiento', by: 'u2',
+      titulo: 'Apoderada increpa a docente en reunión de apoderados',
+      desc: 'Durante la reunión de apoderados, una apoderada increpa verbalmente y en tono amenazante a la profesora jefe frente a otros apoderados.',
+      lugar: 'Sala 7° Básico A',
+      st: [], ad: [['a10', 'Involucrado/a'], ['a1', 'Afectado/a']],
+      iv: [[2, 'Se respalda a la docente. Citar a la apoderada a entrevista con Dirección. Recordar compromisos del Reglamento Interno sobre trato respetuoso.'], [30, 'Apoderada asiste a entrevista y presenta disculpas. Se mantiene mediación con la docente antes de cerrar.']],
+      en: [
+        { d: 1, tipo: 'Docente', ent: 'a:a1', motivo: 'Contención a funcionaria', resumen: 'La profesora relata la situación y manifiesta sentirse afectada.', acuerdos: 'Apoyo del equipo directivo; no quedará sola en próximas reuniones.', by: 'u2' },
+        { d: 6, tipo: 'Apoderado', ent: 'a:a10', motivo: 'Citación de Dirección', resumen: 'La apoderada explica molestia por notas de su hija. Reconoce que su reacción no fue adecuada.', acuerdos: 'Canalizar inquietudes por conducto regular (profesora jefe → UTP).', by: 'u1' },
+      ],
+    },
+    {
+      date: ago(3, 16, 50), course: 8, cat: 'Ciberacoso', prio: 'Crítica', estado: 'Abierto', by: 'u3',
+      titulo: 'Amenazas por redes sociales tras partido de fútbol',
+      desc: 'Estudiante recibe mensajes amenazantes por Instagram de un estudiante de 8° Básico luego de un partido del taller de fútbol. La familia teme por su seguridad a la salida.',
+      lugar: 'Redes sociales / fuera del establecimiento',
+      st: [[8, 0, 'Afectado/a'], [9, 1, 'Involucrado/a']], ad: [['a10', 'Testigo']],
+      iv: [[1, 'Caso prioritario. Coordinar acompañamiento en salida del establecimiento y citar a ambas familias esta semana. Evaluar denuncia si las amenazas persisten.']],
+      en: [{ d: 1, tipo: 'Alumno', ent: 's:8:0', motivo: 'Relato y contención', resumen: 'La estudiante muestra los mensajes y relata temor. Se resguarda evidencia.', acuerdos: 'Acompañamiento a la salida por Inspectoría durante la semana.', by: 'u2' }],
+    },
+    {
+      date: ago(5, 11, 20), course: 9, cat: 'Agresión verbal', prio: 'Alta', estado: 'En seguimiento', by: 'u3',
+      titulo: 'Agresión verbal y amenaza en sala de clases',
+      desc: 'Estudiante insulta y amenaza a un compañero luego de una discusión por trabajo grupal. La docente detiene la clase.',
+      lugar: 'Sala 8° Básico A',
+      st: [[9, 5, 'Involucrado/a'], [9, 0, 'Afectado/a']], ad: [],
+      en: [
+        { d: 1, tipo: 'Alumno', ent: 's:9:0', motivo: 'Relato del estudiante afectado', resumen: 'Relata que no es la primera vez que recibe insultos de este compañero.', acuerdos: 'Cambio de puesto y seguimiento.', by: 'u2' },
+        { d: 2, tipo: 'Apoderado', ent: 'Apoderado de estudiante involucrado', motivo: 'Información de medida', resumen: 'Se informa reiteración de faltas. Se considera el antecedente de repitencia y se propone plan de apoyo.', acuerdos: 'Derivación a Psicología y carta de compromiso.', by: 'u2' },
+      ],
+    },
+    {
+      date: ago(12, 10, 40), course: 0, cat: 'Conflicto entre pares', prio: 'Media', estado: 'Cerrado', by: 'u3',
+      titulo: 'Mordedura entre párvulos durante juego libre',
+      desc: 'Durante el juego libre un párvulo muerde a una compañera en el brazo. La educadora aplica primeros auxilios y comunica a la familia.',
+      lugar: 'Patio de Educación Parvularia',
+      st: [[0, 2, 'Afectado/a']], ad: [['a11', 'Testigo']],
+    },
+    {
+      date: ago(2, 9, 10), course: 12, cat: 'Salud mental / Bienestar', prio: 'Alta', estado: 'Abierto', by: 'u2',
+      titulo: 'Crisis de angustia en clases',
+      desc: 'Estudiante presenta crisis de angustia durante evaluación. Es acompañado a enfermería y luego a Convivencia.',
+      lugar: 'Sala 3° Medio A',
+      st: [[12, 1, 'Afectado/a']], ad: [],
+      en: [{ d: 1, tipo: 'Alumno', ent: 's:12:1', motivo: 'Acogida', resumen: 'Refiere alta carga académica y problemas de sueño.', acuerdos: 'Derivación a Psicología y coordinación con UTP para calendario de evaluaciones.', by: 'u4' }],
+    },
+    {
+      date: ago(9, 12, 55), course: 13, cat: 'Consumo de sustancias', prio: 'Alta', estado: 'En seguimiento', by: 'u3',
+      titulo: 'Uso de vaporizador en baño de estudiantes',
+      desc: 'Inspector sorprende a dos estudiantes utilizando vaporizador en el baño durante el recreo. Se retiene el dispositivo.',
+      lugar: 'Baño de varones, 2° piso',
+      st: [[13, 0, 'Involucrado/a'], [13, 2, 'Involucrado/a']], ad: [],
+      iv: [[1, 'Aplicar protocolo de prevención de consumo. Enfoque formativo: taller SENDA para el curso y entrevista a familias.']],
+      en: [{ d: 2, tipo: 'Apoderado', ent: 'Apoderados de ambos estudiantes', motivo: 'Información y compromiso', resumen: 'Se informa la falta y el enfoque preventivo. Ambas familias colaboran.', acuerdos: 'Firma de compromiso y taller preventivo.', by: 'u2' }],
+    },
+    {
+      date: ago(20, 11, 0), course: 5, cat: 'Acoso escolar', prio: 'Media', estado: 'En seguimiento', by: 'u2',
+      titulo: 'Exclusión reiterada en recreos',
+      desc: 'Profesora jefe informa que una estudiante es excluida sistemáticamente de juegos y trabajos grupales por un grupo de compañeros.',
+      lugar: 'Patio y sala de clases',
+      st: [[5, 3, 'Afectado/a'], [5, 0, 'Involucrado/a'], [5, 4, 'Involucrado/a']], ad: [],
+      en: [{ d: 2, tipo: 'Alumno', ent: 's:5:3', motivo: 'Escucha', resumen: 'La estudiante relata sentirse sola en recreos.', acuerdos: 'Intervención de Orientación en el curso sobre inclusión.', by: 'u2' }],
+    },
+    {
+      date: ago(1, 15, 35), course: 3, cat: 'Situación familiar', prio: 'Alta', estado: 'Abierto', by: 'u3',
+      titulo: 'Apoderado intenta retirar a alumna sin autorización registrada',
+      desc: 'Apoderado no registrado como autorizado intenta retirar a la estudiante, generando discusión en portería. Existe medida de protección vigente informada por la madre.',
+      lugar: 'Portería',
+      st: [], ad: [['a6', 'Involucrado/a'], ['a3', 'Testigo']],
+      en: [{ d: 0, tipo: 'Apoderado', ent: 'Madre de la estudiante (apoderada titular)', motivo: 'Verificación de antecedentes', resumen: 'Presenta copia de resolución del Tribunal de Familia.', acuerdos: 'Actualizar registro de personas autorizadas para retiro.', by: 'u2' }],
+    },
+    {
+      date: ago(30, 14, 15), course: 10, cat: 'Daño a pertenencias', prio: 'Media', estado: 'Cerrado', by: 'u3',
+      titulo: 'Daño a mochila y útiles escolares',
+      desc: 'Estudiante encuentra su mochila rayada y con útiles dañados al volver de Educación Física.',
+      lugar: 'Sala 1° Medio A',
+      st: [[10, 2, 'Afectado/a']], ad: [],
+    },
+    {
+      date: ago(6, 8, 50), course: 11, cat: 'Discriminación', prio: 'Crítica', estado: 'En seguimiento', by: 'u2',
+      titulo: 'Denuncia de apoderada por comentarios discriminatorios',
+      desc: 'Apoderada denuncia que su hijo ha recibido comentarios discriminatorios por su origen de parte de compañeros, incluyendo publicaciones en redes.',
+      lugar: 'Sala 2° Medio A / redes sociales',
+      st: [[11, 0, 'Afectado/a']], ad: [['a7', 'Testigo'], ['a8', 'Testigo']],
+      iv: [[1, 'Activar protocolo de discriminación. Intervención en el curso con enfoque de inclusión y dignidad de la persona, en coherencia con nuestro Proyecto Educativo.']],
+      en: [
+        { d: 1, tipo: 'Apoderado', ent: 'a:a7', motivo: 'Recepción de denuncia', resumen: 'La apoderada entrega capturas y relata episodios desde mayo.', acuerdos: 'Informe de avance en 10 días hábiles.', by: 'u2' },
+        { d: 2, tipo: 'Docente', ent: 'a:a8', motivo: 'Antecedentes', resumen: 'El profesor jefe confirma comentarios en clases que fueron corregidos en el momento.', acuerdos: 'Consejo de curso sobre respeto y diversidad.', by: 'u2' },
+      ],
+    },
+    {
+      date: ago(0, 9, 5), course: 7, cat: 'Conducta disruptiva en aula', prio: 'Baja', estado: 'Abierto', by: 'u3',
+      titulo: 'Conducta disruptiva reiterada en Matemática',
+      desc: 'Estudiante interrumpe reiteradamente la clase, se levanta sin autorización y no sigue instrucciones de la docente.',
+      lugar: 'Sala 6° Básico A',
+      st: [[7, 2, 'Involucrado/a']], ad: [],
+    },
+    {
+      date: ago(14, 10, 25), course: 2, cat: 'Accidente escolar', prio: 'Media', estado: 'Cerrado', by: 'u3',
+      titulo: 'Caída en patio con golpe en la cabeza',
+      desc: 'Estudiante cae corriendo en el patio y se golpea la cabeza. Se activa protocolo de accidente escolar y se llama al apoderado.',
+      lugar: 'Patio 1° Ciclo',
+      st: [[2, 4, 'Afectado/a']], ad: [['a3', 'Testigo']],
+    },
+    {
+      date: ago(4, 13, 30), course: 6, cat: 'Hurto', prio: 'Media', estado: 'Abierto', by: 'u5',
+      titulo: 'Pérdida de celular en sala de clases',
+      desc: 'Estudiante informa que su celular desapareció de su mochila durante el almuerzo. Otra estudiante indica haber visto a un compañero cerca.',
+      lugar: 'Sala 5° Básico A',
+      st: [[6, 1, 'Afectado/a'], [6, 3, 'Testigo']], ad: [],
+    },
+    {
+      date: ago(45, 8, 30), course: 12, cat: 'Vulneración de derechos', prio: 'Alta', estado: 'Derivado', by: 'u2',
+      titulo: 'Seguimiento: inasistencias reiteradas',
+      desc: 'Estudiante con antecedente previo de vulneración acumula 40% de inasistencia. Se coordina con OPD y dupla psicosocial.',
+      lugar: '—',
+      st: [[12, 3, 'Afectado/a']], ad: [],
+      iv: [[2, 'Mantener coordinación con red de protección. Informar mensualmente a Dirección.']],
+    },
+    {
+      date: ago(8, 13, 15), course: 1, cat: 'Conflicto entre apoderados', prio: 'Media', estado: 'En seguimiento', by: 'u3',
+      titulo: 'Discusión entre apoderados a la salida',
+      desc: 'Dos apoderados de Kínder A discuten en voz alta en la entrada del colegio por un conflicto entre sus hijos, frente a otros niños.',
+      lugar: 'Acceso principal',
+      st: [], ad: [['a12', 'Involucrado/a'], ['a13', 'Involucrado/a']],
+      en: [{ d: 2, tipo: 'Apoderado', ent: 'a:a12', motivo: 'Mediación', resumen: 'Se recuerda el deber de trato respetuoso. Acepta mediación.', acuerdos: 'Mediación conjunta con ambos apoderados.', by: 'u2' }],
+    },
+  ];
+
+  // orden cronológico para folios
+  const sorted = [...defs].sort((a, b) => a.date.getTime() - b.date.getTime());
+  const seq: Record<number, number> = {};
+
+  return sorted.map((def, i) => {
+    const year = def.date.getFullYear();
+    seq[year] = (seq[year] ?? 0) + 1;
+    const creator = user(def.by);
+    const createdAt = new Date(def.date.getTime() + 25 * 60_000);
+    const tid = `t${i + 1}`;
+    const at = (days: number, h: number, m: number) => {
+      const d = new Date(def.date);
+      d.setDate(d.getDate() + days);
+      d.setHours(h, m, 0, 0);
+      return clamp(d).toISOString();
+    };
+    const director = user('u1');
+
+    const t: Ticket = {
+      id: tid,
+      folio: `ARK-${year}-${String(seq[year]).padStart(4, '0')}`,
+      titulo: def.titulo,
+      categoria: def.cat,
+      descripcion: def.desc,
+      lugar: def.lugar,
+      prioridad: def.prio,
+      estado: def.estado,
+      fechaIncidente: toISODate(def.date),
+      createdAt: clamp(createdAt).toISOString(),
+      createdById: creator.id,
+      createdByName: creator.nombre,
+      courseIndex: def.course,
+      year,
+      students: def.st.map(([c, n, rol]) => ({ studentId: sid(c, n), rol, courseLabel: labelFor(sid(c, n), year) })),
+      adults: def.ad.map(([adultId, rol]) => ({ adultId, rol })),
+      interventions: (def.iv ?? []).map(([d, text], k) => ({
+        id: `${tid}_iv${k}`,
+        text,
+        createdAt: at(d, 17, 40 + k),
+        authorId: director.id,
+        authorName: director.nombre,
+        authorCargo: director.cargo,
+      })),
+      interviews: (def.en ?? []).map((e, k) => {
+        const r = user(e.by);
+        return {
+          id: `${tid}_en${k}`,
+          tipo: e.tipo,
+          entrevistado: resolveEnt(e.ent),
+          fecha: at(e.d, 9 + ((k * 2) % 7), 30),
+          responsableId: r.id,
+          responsableName: r.nombre,
+          motivo: e.motivo,
+          resumen: e.resumen,
+          acuerdos: e.acuerdos,
+        };
+      }),
+      activity: [{ id: `${tid}_ac0`, at: clamp(createdAt).toISOString(), userName: creator.nombre, text: 'Ticket creado' }],
+    };
+    if (def.estado !== 'Abierto') {
+      t.activity.push({ id: `${tid}_ac1`, at: at(2, 16, 5), userName: user('u2').nombre, text: `Estado cambiado de "Abierto" a "${def.estado}"` });
+    }
+    return t;
+  });
+}
+
+export function createSeed(): DB {
+  const cy = new Date().getFullYear();
+  const users = seedUsers();
+  const students = seedStudents(cy);
+  const adults = seedAdults();
+  const tickets = buildTickets(cy, students, adults, users);
+  return { version: DB_VERSION, students, adults, tickets, users, currentUserId: 'u1' };
+}

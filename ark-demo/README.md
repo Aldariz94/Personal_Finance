@@ -1,0 +1,66 @@
+# A.R.K. — Accompaniment, Record & Knowledge System
+
+Demo interactiva de alta fidelidad (React + TypeScript + Tailwind CSS) para la gestión de
+convivencia escolar de un colegio de Prekínder a 4° Medio. Funciona **100 % en el navegador**:
+no requiere backend ni base de datos; los datos de ejemplo se guardan en `localStorage`.
+
+## Ejecutar en local
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # genera la carpeta dist/ lista para publicar
+npm run preview    # prueba local del build
+```
+
+## Publicar en Hostinger (subdominio)
+
+1. En hPanel → **Dominios → Subdominios**, cree el subdominio (ej. `ark.sucolegio.cl`).
+   Hostinger crea una carpeta como `public_html/ark/` (o `domains/…/public_html`).
+2. Ejecute `npm run build`.
+3. Abra el **Administrador de archivos** del subdominio y suba **el contenido** de `dist/`
+   (no la carpeta `dist` en sí): `index.html`, `favicon.svg`, `.htaccess` y la carpeta `assets/`.
+   - Si el archivo `.htaccess` no aparece, active "Mostrar archivos ocultos".
+4. Abra el subdominio en el navegador. Listo.
+
+> Atajo: `deploy/ark-dist.zip` contiene un build ya generado. Súbalo al Administrador de archivos
+> de Hostinger y use "Extraer" dentro de la carpeta del subdominio.
+
+El build usa rutas relativas (`base: './'`) y navegación con hash (`#/tickets`), por lo que
+funciona en cualquier subdominio o subcarpeta sin configuración adicional del servidor.
+
+## Guion sugerido para la demo
+
+1. **Directora** → Dashboard: KPIs, alerta de casos críticos, distribución por nivel/curso.
+2. Abrir el caso crítico → escribir un **Lineamiento de Dirección** (firma automática con fecha/hora)
+   y agregar una **entrevista** a la bitácora.
+3. Clic en la estudiante afectada → **Hoja de Vida**: el caso de 2025 aparece como
+   "6° Básico A - 2025" y el actual como "7° Básico A - 2026". Ver la pestaña
+   **Antecedentes de Apoderados / Familia** (conflicto de su apoderada con una docente,
+   separado del historial propio).
+4. **Simular Promoción de Año Escolar** → sube de curso y conserva todo su historial
+   (botón "Revertir último cambio" para deshacer). En 8° Básico A hay un caso de **repitencia**.
+5. **Nuevo Ticket**: curso, alumnos con rol (Afectado/a, Involucrado/a, Testigo) y
+   un apoderado creado al vuelo, vinculado como "Apoderado/a de: …".
+6. Cambiar a **Inspector / Informante** en "Ver como": solo ve Bandeja + Nuevo Ticket, y solo
+   sus propios reportes; los lineamientos y entrevistas aparecen como reservados.
+7. Cambiar a **Encargada de Convivencia**: gestiona casos y entrevistas, pero en
+   Usuarios y Permisos la matriz es de solo lectura y no puede eliminar usuarios.
+8. Volver a **Directora** → Usuarios y Permisos: marcar/desmarcar permisos y comprobar
+   el efecto al cambiar de usuario.
+9. **Restablecer datos demo** deja todo como al inicio.
+
+## Estructura
+
+```
+src/
+  data/seed.ts          datos de ejemplo (84 estudiantes, 21 casos 2025–2026, adultos, usuarios)
+  lib/store.tsx         estado global + persistencia localStorage + router por hash
+  lib/permissions.ts    catálogo de permisos y perfiles base
+  lib/courses.ts        los 14 cursos fijos (letra A)
+  lib/config.ts         nombre del establecimiento mostrado en la interfaz
+  components/           layout (barra lateral, selector de usuario), UI reutilizable
+  pages/                Dashboard, Bandeja, Detalle, Nuevo Ticket, Hoja de Vida, Usuarios
+```
+
+Todos los nombres, RUT y casos son ficticios.

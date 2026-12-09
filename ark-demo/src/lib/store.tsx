@@ -1,0 +1,315 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Adult, DB, Estado, Intervention, Interview, Permission, Prioridad, Student, Ticket, User } from '../types';
+import { createSeed, DB_VERSION } from '../data/seed';
+import { courseLabel, courseName, LAST_COURSE } from './courses';
+import { uid } from './utils';
+
+const STORAGE_KEY = 'ark-demo-db';
+
+function load(): DB {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as DB;
+      if (parsed.version === DB_VERSION && Array.isArray(parsed.tickets)) return parsed;
+    }
+  } catch {
+    /* datos corruptos: se regeneran */
+  }
+  const seed = createSeed();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+  return seed;
+}
+
+export interface Toast {
+  id: string;
+  text: string;
+  tone: 'success' | 'info' | 'error';
+}
+
+export interface NewTicketInput {
+  titulo: string;
+  categoria: string;
+  descripcion: string;
+  lugar: string;
+  prioridad: Prioridad;
+  fechaIncidente: string;
+  courseIndex: number;
+  students: { studentId: string; rol: Ticket['students'][number]['rol'] }[];
+  existingAdults: { adultId: string; rol: Ticket['adults'][number]['rol'] }[];
+  newAdults: { adult: Omit<Adult, 'id'>; rol: Ticket['adults'][number]['rol'] }[];
+}
+
+interface Store {
+  db: DB;
+  me: User;
+  can: (p: Permission) => boolean;
+  visibleTickets: Ticket[];
+  student: (id: string) => Student | undefined;
+  adult: (id: string) => Adult | undefined;
+  switchUser: (id: string) => void;
+  resetDemo: () => void;
+  createTicket: (input: NewTicketInput) => Ticket;
+  updateTicketStatus: (ticketId: string, patch: { estado?: Estado; prioridad?: Prioridad }) => void;
+  addIntervention: (ticketId: string, text: string) => void;
+  addInterview: (ticketId: string, data: Omit<Interview, 'id' | 'responsableId' | 'responsableName'>) => void;
+  promoteStudent: (studentId: string, mode: 'promote' | 'repeat') => string;
+  undoPromotion: (studentId: string) => void;
+  saveUser: (user: User) => void;
+  deleteUser: (id: string) => void;
+  togglePermission: (userId: string, p: Permission) => void;
+  toasts: Toast[];
+  notify: (text: string, tone?: Toast['tone']) => void;
+  dismiss: (id: string) => void;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [db, setDb] = useState<DB>(load);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  }, [db]);
+
+  const me = useMemo(() => db.users.find((u) => u.id === db.currentUserId) ?? db.users[0], [db.users, db.currentUserId]);
+  const can = useCallback((p: Permission) => !!me && me.activo && me.permissions.includes(p), [me]);
+
+  const visibleTickets = useMemo(() => {
+    const list = can('tickets.view_all')
+      ? db.tickets
+      : can('tickets.view_own')
+        ? db.tickets.filter((t) => t.createdById === me.id)
+        : [];
+    return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [db.tickets, can, me]);
+
+  const notify = useCallback((text: string, tone: Toast['tone'] = 'success') => {
+    const id = uid('toast');
+    setToasts((t) => [...t.slice(-2), { id, text, tone }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
+  }, []);
+  const dismiss = useCallback((id: string) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  const student = useCallback((id: string) => db.students.find((s) => s.id === id), [db.students]);
+  const adult = useCallback((id: string) => db.adults.find((a) => a.id === id), [db.adults]);
+
+  const switchUser = (id: string) => setDb((d) => ({ ...d, currentUserId: id }));
+
+  const resetDemo = () => {
+    const seed = createSeed();
+    seed.currentUserId = db.currentUserId && seed.users.some((u) => u.id === db.currentUserId) ? db.currentUserId : 'u1';
+    setDb(seed);
+  };
+
+  const patchTicket = (ticketId: string, fn: (t: Ticket) => Ticket) =>
+    setDb((d) => ({ ...d, tickets: d.tickets.map((t) => (t.id === ticketId ? fn(t) : t)) }));
+
+  const activity = (text: string) => ({ id: uid('ac'), at: new Date().toISOString(), userName: me.nombre, text });
+
+  const createTicket = (input: NewTicketInput): Ticket => {
+    const createdAt = new Date().toISOString();
+    const year = Number(input.fechaIncidente.slice(0, 4));
+    const newAdults: Adult[] = input.newAdults.map((n) => ({ ...n.adult, id: uid('a') }));
+    const maxSeq = db.tickets
+      .filter((t) => t.year === year)
+      .reduce((m, t) => Math.max(m, Number(t.folio.split('-')[2]) || 0), 0);
+    const ticket: Ticket = {
+      id: uid('t'),
+      folio: `ARK-${year}-${String(maxSeq + 1).padStart(4, '0')}`,
+      titulo: input.titulo.trim(),
+      categoria: input.categoria,
+      descripcion: input.descripcion.trim(),
+      lugar: input.lugar.trim() || '—',
+      prioridad: input.prioridad,
+      estado: 'Abierto',
+      fechaIncidente: input.fechaIncidente,
+      createdAt,
+      createdById: me.id,
+      createdByName: me.nombre,
+      courseIndex: input.courseIndex,
+      year,
+      students: input.students.map((s) => {
+        const st = db.students.find((x) => x.id === s.studentId);
+        const h = st?.history.find((x) => x.year === year) ?? st?.history[st.history.length - 1];
+        return { studentId: s.studentId, rol: s.rol, courseLabel: courseLabel(h?.courseIndex ?? input.courseIndex, year) };
+      }),
+      adults: [
+        ...input.existingAdults,
+        ...newAdults.map((a, i) => ({ adultId: a.id, rol: input.newAdults[i].rol })),
+      ],
+      interventions: [],
+      interviews: [],
+      activity: [{ id: uid('ac'), at: createdAt, userName: me.nombre, text: 'Ticket creado' }],
+    };
+    setDb((d) => ({ ...d, adults: [...d.adults, ...newAdults], tickets: [...d.tickets, ticket] }));
+    return ticket;
+  };
+
+  const updateTicketStatus: Store['updateTicketStatus'] = (ticketId, patch) =>
+    patchTicket(ticketId, (t) => {
+      const entries = [];
+      if (patch.estado && patch.estado !== t.estado) entries.push(activity(`Estado cambiado de "${t.estado}" a "${patch.estado}"`));
+      if (patch.prioridad && patch.prioridad !== t.prioridad)
+        entries.push(activity(`Prioridad cambiada de "${t.prioridad}" a "${patch.prioridad}"`));
+      return { ...t, ...patch, activity: [...t.activity, ...entries] };
+    });
+
+  const addIntervention = (ticketId: string, text: string) => {
+    const iv: Intervention = {
+      id: uid('iv'),
+      text: text.trim(),
+      createdAt: new Date().toISOString(),
+      authorId: me.id,
+      authorName: me.nombre,
+      authorCargo: me.cargo,
+    };
+    patchTicket(ticketId, (t) => ({
+      ...t,
+      interventions: [...t.interventions, iv],
+      activity: [...t.activity, activity('Nueva intervención de Dirección registrada')],
+    }));
+  };
+
+  const addInterview: Store['addInterview'] = (ticketId, data) => {
+    const iv: Interview = { ...data, id: uid('en'), responsableId: me.id, responsableName: me.nombre };
+    patchTicket(ticketId, (t) => ({
+      ...t,
+      interviews: [...t.interviews, iv],
+      activity: [...t.activity, activity(`Entrevista registrada (${data.tipo}): ${data.entrevistado}`)],
+    }));
+  };
+
+  const promoteStudent = (studentId: string, mode: 'promote' | 'repeat'): string => {
+    const s = db.students.find((x) => x.id === studentId);
+    if (!s || s.egresado) return '';
+    const last = s.history[s.history.length - 1];
+    const nextYear = last.year + 1;
+    let message = '';
+    let updated: Student;
+    if (mode === 'promote' && last.courseIndex === LAST_COURSE) {
+      updated = {
+        ...s,
+        egresado: true,
+        history: [...s.history.slice(0, -1), { ...last, situacion: 'Egresado/a' }],
+      };
+      message = `${s.nombres} egresó de 4° Medio A (${last.year}). Su historial queda archivado.`;
+    } else {
+      const nextCourse = mode === 'promote' ? last.courseIndex + 1 : last.courseIndex;
+      updated = {
+        ...s,
+        history: [
+          ...s.history.slice(0, -1),
+          { ...last, situacion: mode === 'promote' ? 'Promovido/a' : 'Repitente' },
+          { year: nextYear, courseIndex: nextCourse, situacion: 'Matriculado/a' },
+        ],
+      };
+      message =
+        mode === 'promote'
+          ? `${s.nombres} fue promovido/a a ${courseName(nextCourse)} (${nextYear}). Su historial se conserva.`
+          : `${s.nombres} repite ${courseName(nextCourse)} en ${nextYear}. Su historial se conserva.`;
+    }
+    setDb((d) => ({ ...d, students: d.students.map((x) => (x.id === studentId ? updated : x)) }));
+    return message;
+  };
+
+  const undoPromotion = (studentId: string) =>
+    setDb((d) => ({
+      ...d,
+      students: d.students.map((s) => {
+        if (s.id !== studentId) return s;
+        if (s.egresado) {
+          const h = [...s.history];
+          h[h.length - 1] = { ...h[h.length - 1], situacion: 'Matriculado/a' };
+          return { ...s, egresado: false, history: h };
+        }
+        if (s.history.length <= 1) return s;
+        const h = s.history.slice(0, -1);
+        h[h.length - 1] = { ...h[h.length - 1], situacion: 'Matriculado/a' };
+        return { ...s, history: h };
+      }),
+    }));
+
+  const saveUser = (user: User) =>
+    setDb((d) => ({
+      ...d,
+      users: d.users.some((u) => u.id === user.id) ? d.users.map((u) => (u.id === user.id ? user : u)) : [...d.users, user],
+    }));
+
+  const deleteUser = (id: string) => setDb((d) => ({ ...d, users: d.users.filter((u) => u.id !== id) }));
+
+  const togglePermission = (userId: string, p: Permission) =>
+    setDb((d) => ({
+      ...d,
+      users: d.users.map((u) =>
+        u.id !== userId
+          ? u
+          : {
+              ...u,
+              perfil: 'Personalizado',
+              permissions: u.permissions.includes(p) ? u.permissions.filter((x) => x !== p) : [...u.permissions, p],
+            },
+      ),
+    }));
+
+  const value: Store = {
+    db,
+    me,
+    can,
+    visibleTickets,
+    student,
+    adult,
+    switchUser,
+    resetDemo,
+    createTicket,
+    updateTicketStatus,
+    addIntervention,
+    addInterview,
+    promoteStudent,
+    undoPromotion,
+    saveUser,
+    deleteUser,
+    togglePermission,
+    toasts,
+    notify,
+    dismiss,
+  };
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore(): Store {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useStore fuera de StoreProvider');
+  return s;
+}
+
+/* ---------- Router por hash (funciona en cualquier hosting estático) ---------- */
+export function useRoute(): string[] {
+  const get = () => window.location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
+  const [parts, setParts] = useState<string[]>(get);
+  useEffect(() => {
+    const on = () => {
+      setParts(get());
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return parts;
+}
+
+export function navigate(path: string) {
+  window.location.hash = path.startsWith('/') ? path : `/${path}`;
+}
+
+export function getQuery(): URLSearchParams {
+  const q = window.location.hash.split('?')[1] ?? '';
+  return new URLSearchParams(q);
+}
