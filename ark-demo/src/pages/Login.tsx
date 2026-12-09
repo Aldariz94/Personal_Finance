@@ -3,8 +3,9 @@ import { Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { SCHOOL_NAME, SCHOOL_SUBTITLE } from '../lib/config';
 import { Button, Input } from '../components/ui';
+import { SchoolLogo } from '../components/SchoolLogo';
 
-const DEFAULT_EMAIL = 'direccion@colegiosanjose.cl';
+const DEFAULT_EMAIL = 'direccion@inmaculadadelourdes.cl';
 const DEFAULT_PASSWORD = 'Ark2026!';
 
 export function Login() {
@@ -41,11 +42,7 @@ export function Login() {
         <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-gold-500/10" />
         <div className="relative">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gold-500/15 ring-1 ring-gold-500/40">
-              <svg viewBox="0 0 24 24" className="h-7 w-7 text-gold-300" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
-                <path d="M12 3v18M6.5 8.5h11" />
-              </svg>
-            </div>
+            <SchoolLogo size={56} />
             <div className="text-5xl font-bold tracking-[0.18em]">A.R.K.</div>
           </div>
           <p className="mt-3 text-sm italic text-brand-200">Accompaniment, Record &amp; Knowledge System</p>

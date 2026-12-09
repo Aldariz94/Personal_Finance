@@ -34,15 +34,22 @@ npm run preview    # prueba local del build
 El build usa rutas relativas (`base: './'`) y navegación con hash (`#/tickets`), por lo que
 funciona en cualquier subdominio o subcarpeta sin configuración adicional del servidor.
 
+## Logo del colegio
+
+Guarde el logo como **`logo.png`** (idealmente cuadrado, fondo blanco o transparente) en la misma
+carpeta que `index.html` en Hostinger, o junto a `ARK-demo.html` en su PC. Aparece en la barra
+lateral y en la pantalla de acceso. Sin ese archivo se muestra el monograma "IL".
+Para incluirlo dentro del build, cópielo en `public/logo.png` antes de `npm run build`.
+
 ## Acceso (login de demostración)
 
 La pantalla de inicio de sesión viene con los datos ya completados; basta con presionar **Ingresar**:
 
-- Correo: `direccion@colegiosanjose.cl` (Directora, Marcela Burgos)
+- Correo: `direccion@inmaculadadelourdes.cl` (Directora, Marcela Burgos)
 - Contraseña: `Ark2026!`
 
 El login es simulado: acepta cualquier contraseña y entra con el usuario cuyo correo coincida
-(también sirven `convivencia@colegiosanjose.cl` e `inspectoria@colegiosanjose.cl`).
+(también sirven `convivencia@inmaculadadelourdes.cl` e `inspectoria@inmaculadadelourdes.cl`).
 La sesión se mantiene al recargar; el botón **Salir** vuelve a la pantalla de acceso.
 
 ## Guion sugerido para la demo

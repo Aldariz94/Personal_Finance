@@ -14,7 +14,7 @@ import { COURSES, courseLabel } from '../lib/courses';
 import { PERFIL_TEMPLATES } from '../lib/permissions';
 import { formatRut, toISODate } from '../lib/utils';
 
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 
 /* ---------- PRNG determinista para datos reproducibles ---------- */
 function mulberry32(seed: number) {
@@ -43,7 +43,7 @@ function seedUsers(): User[] {
       id: 'u1',
       nombre: 'Marcela Burgos',
       cargo: 'Directora',
-      email: 'direccion@colegiosanjose.cl',
+      email: 'direccion@inmaculadadelourdes.cl',
       perfil: 'Directora',
       permissions: [...PERFIL_TEMPLATES.Directora],
       activo: true,
@@ -52,7 +52,7 @@ function seedUsers(): User[] {
       id: 'u2',
       nombre: 'Carolina Fuentes Ibáñez',
       cargo: 'Encargada de Convivencia Escolar',
-      email: 'convivencia@colegiosanjose.cl',
+      email: 'convivencia@inmaculadadelourdes.cl',
       perfil: 'Encargada de Convivencia',
       permissions: [...PERFIL_TEMPLATES['Encargada de Convivencia']],
       activo: true,
@@ -61,7 +61,7 @@ function seedUsers(): User[] {
       id: 'u3',
       nombre: 'Jorge Muñoz Castillo',
       cargo: 'Inspector de Patio',
-      email: 'inspectoria@colegiosanjose.cl',
+      email: 'inspectoria@inmaculadadelourdes.cl',
       perfil: 'Inspector / Informante',
       permissions: [...PERFIL_TEMPLATES['Inspector / Informante']],
       activo: true,
@@ -70,7 +70,7 @@ function seedUsers(): User[] {
       id: 'u4',
       nombre: 'Daniela Rojas Méndez',
       cargo: 'Psicóloga',
-      email: 'psicologia@colegiosanjose.cl',
+      email: 'psicologia@inmaculadadelourdes.cl',
       perfil: 'Personalizado',
       permissions: ['dashboard.view', 'tickets.create', 'tickets.view_own', 'tickets.view_all', 'interviews.manage', 'students.view'],
       activo: true,
@@ -79,7 +79,7 @@ function seedUsers(): User[] {
       id: 'u5',
       nombre: 'Roberto Alarcón Fierro',
       cargo: 'Profesor Jefe 5° Básico A',
-      email: 'ralarcon@colegiosanjose.cl',
+      email: 'ralarcon@inmaculadadelourdes.cl',
       perfil: 'Inspector / Informante',
       permissions: [...PERFIL_TEMPLATES['Inspector / Informante']],
       activo: true,

@@ -17,6 +17,7 @@ import {
 import { navigate, useStore } from '../lib/store';
 import type { Permission } from '../types';
 import { cx } from '../lib/utils';
+import { SchoolLogo } from './SchoolLogo';
 import { SCHOOL_NAME, SCHOOL_SUBTITLE } from '../lib/config';
 import { Avatar, Button, Modal } from './ui';
 
@@ -43,11 +44,7 @@ function Brand() {
   return (
     <div className="px-5 pb-5 pt-6">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gold-500/15 ring-1 ring-gold-500/40">
-          <svg viewBox="0 0 24 24" className="h-5 w-5 text-gold-300" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
-            <path d="M12 3v18M6.5 8.5h11" />
-          </svg>
-        </div>
+        <SchoolLogo size={40} />
         <div className="text-[28px] font-bold leading-none tracking-[0.18em] text-white">A.R.K.</div>
       </div>
       <p className="mt-2 text-[11px] italic leading-snug text-brand-200/80">Accompaniment, Record &amp; Knowledge System</p>
