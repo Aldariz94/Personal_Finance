@@ -5,6 +5,7 @@ import { dictamenEstado, responsesFor, type DictamenEstado } from '../lib/dictam
 import { RESPUESTA_TIPOS, type RespuestaTipo, type Ticket } from '../types';
 import { cx, fmtDateTime } from '../lib/utils';
 import { Avatar, Badge, Button, Field, Textarea } from './ui';
+import { JointReviewModal } from './JointReviewModal';
 
 const ESTADO_STYLE: Record<DictamenEstado, string> = {
   'Sin nota de Dirección': 'bg-slate-100 text-slate-600 ring-slate-200',
@@ -52,7 +53,8 @@ function Signature({ name, cargo, at, label }: { name: string; cargo: string; at
 }
 
 export function DictamenSection({ ticket, canSeeReserved }: { ticket: Ticket; canSeeReserved: boolean }) {
-  const { can, me, addDictamen, addIntervention, resolveJointReview, notify } = useStore();
+  const { can, me, addDictamen, addIntervention, notify } = useStore();
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [showDictForm, setShowDictForm] = useState(false);
   const [conclusion, setConclusion] = useState('');
   const [medidas, setMedidas] = useState('');
@@ -187,17 +189,15 @@ export function DictamenSection({ ticket, canSeeReserved }: { ticket: Ticket; ca
                             <CheckCircle2 className="h-3.5 w-3.5" /> Revisión conjunta realizada · registrada por {r.resueltaPor} el {fmtDateTime(r.resueltaAt)}
                           </p>
                         )}
-                        {open && canDictar && (
+                        {joint && r.acuerdo && (
+                          <p className="mt-1 rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                            <strong>Acuerdo:</strong> {r.acuerdo}
+                          </p>
+                        )}
+                        {open && (canDictar || canNota) && (
                           <div className="mt-3">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => {
-                                resolveJointReview(ticket.id, r.id);
-                                notify('Revisión conjunta marcada como realizada.');
-                              }}
-                            >
-                              <CheckCircle2 className="h-4 w-4" /> Marcar revisión conjunta como realizada
+                            <Button size="sm" onClick={() => setReviewOpen(true)}>
+                              <CheckCircle2 className="h-4 w-4" /> Revisión conjunta realizada
                             </Button>
                           </div>
                         )}
@@ -261,7 +261,13 @@ export function DictamenSection({ ticket, canSeeReserved }: { ticket: Ticket; ca
             })}
           </>
         )}
+        {ticket.cierre?.tipo === 'Revisión conjunta' && (
+          <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+            <CheckCircle2 className="h-4 w-4" /> Caso cerrado tras revisión conjunta Dirección – Convivencia · {ticket.cierre.por} · {fmtDateTime(ticket.cierre.at)}
+          </p>
+        )}
       </div>
+      <JointReviewModal ticket={ticket} open={reviewOpen} onClose={() => setReviewOpen(false)} />
     </section>
   );
 }

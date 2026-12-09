@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FilterX, Inbox, Lock, PlusCircle, Search } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FilterX, Gavel, Inbox, Lock, PlusCircle, Search, X } from 'lucide-react';
+import { openJointReviews, unreviewedDictamenes } from '../lib/dictamen';
+import { JointReviewModal } from '../components/JointReviewModal';
+import type { Ticket } from '../types';
 import { getQuery, navigate, useStore } from '../lib/store';
 import { COURSES } from '../lib/courses';
 import { ESTADOS, PRIORIDADES } from '../types';
@@ -7,6 +10,27 @@ import { Button, Card, EmptyState, Input, NoAccess, PageHeader, Select } from '.
 import { TicketRow } from '../components/TicketRow';
 import { normalizeRut, normalizeText } from '../lib/utils';
 import { ticketDate } from '../lib/ticket';
+
+const ALERTAS: Record<string, { title: string; text: string; cls: string; icon: React.ReactNode }> = {
+  conjunta: {
+    title: 'Casos pendientes de revisión conjunta Dirección – Convivencia',
+    text: 'Una vez revisados juntos, registre la revisión y, si corresponde, cierre el caso.',
+    cls: 'border-amber-300 bg-amber-50 text-amber-900',
+    icon: <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />,
+  },
+  dictamen: {
+    title: 'Casos con dictamen reciente de Convivencia',
+    text: 'Dictámenes sin nota de Dirección. Abra cada caso para dejar su visto bueno, observación o alerta de revisión conjunta.',
+    cls: 'border-brand-200 bg-brand-50 text-brand-900',
+    icon: <Gavel className="h-5 w-5 shrink-0 text-brand-600" />,
+  },
+  criticos: {
+    title: 'Casos críticos abiertos',
+    text: 'Casos de prioridad crítica que aún no se cierran.',
+    cls: 'border-red-200 bg-red-50 text-red-900',
+    icon: <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" />,
+  },
+};
 
 export function Tickets() {
   const { can, visibleTickets, student, adult } = useStore();
@@ -16,12 +40,15 @@ export function Tickets() {
   const [estado, setEstado] = useState(q0.get('estado') ?? '');
   const [prioridad, setPrioridad] = useState(q0.get('prioridad') ?? '');
   const [anio, setAnio] = useState('');
+  const [alerta, setAlerta] = useState(q0.get('alerta') ?? '');
+  const [reviewing, setReviewing] = useState<Ticket | null>(null);
 
   useEffect(() => {
     const on = () => {
       const qq = getQuery();
       setEstado(qq.get('estado') ?? '');
       setPrioridad(qq.get('prioridad') ?? '');
+      setAlerta(qq.get('alerta') ?? '');
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
@@ -37,6 +64,9 @@ export function Tickets() {
       if (estado && t.estado !== estado) return false;
       if (prioridad && t.prioridad !== prioridad) return false;
       if (anio && t.year !== Number(anio)) return false;
+      if (alerta === 'conjunta' && openJointReviews(t).length === 0) return false;
+      if (alerta === 'dictamen' && unreviewedDictamenes(t).length === 0) return false;
+      if (alerta === 'criticos' && !(t.prioridad === 'Crítica' && t.estado !== 'Cerrado')) return false;
       if (!nq) return true;
       if (/^(n°?\s*)?\d+$/.test(nq) && t.numero === Number(nq.replace(/\D/g, ''))) return true;
       if (ticketDate(t).includes(q.trim()) || normalizeText(t.titulo).includes(nq) || normalizeText(t.categoria).includes(nq)) return true;
@@ -51,17 +81,18 @@ export function Tickets() {
         return !!a && (normalizeText(a.nombre).includes(nq) || (!!a.rut && nr.length >= 3 && normalizeRut(a.rut).includes(nr)));
       });
     });
-  }, [visibleTickets, q, curso, estado, prioridad, anio, student, adult]);
+  }, [visibleTickets, q, curso, estado, prioridad, anio, alerta, student, adult]);
 
   if (!can('tickets.view_all') && !can('tickets.view_own')) return <NoAccess />;
 
-  const hasFilters = q || curso !== '' || estado || prioridad || anio;
+  const hasFilters = q || curso !== '' || estado || prioridad || anio || alerta;
   const clear = () => {
     setQ('');
     setCurso('');
     setEstado('');
     setPrioridad('');
     setAnio('');
+    setAlerta('');
     if (window.location.hash.includes('?')) navigate('/tickets');
   };
 
@@ -86,6 +117,19 @@ export function Tickets() {
           )
         }
       />
+
+      {alerta && ALERTAS[alerta] && (
+        <div className={`mb-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm ${ALERTAS[alerta].cls}`}>
+          {ALERTAS[alerta].icon}
+          <div className="flex-1">
+            <p className="font-semibold">{ALERTAS[alerta].title}</p>
+            <p className="text-xs opacity-80">{ALERTAS[alerta].text}</p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={clear}>
+            <X className="h-4 w-4" /> Ver todos los casos
+          </Button>
+        </div>
+      )}
 
       <Card className="mb-4 p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))_auto]">
@@ -133,14 +177,28 @@ export function Tickets() {
           <span className="hidden sm:inline">Ordenado por fecha de registro (más reciente primero)</span>
         </div>
         <div className="divide-y divide-slate-100">
-          {filtered.map((t) => (
-            <TicketRow key={t.id} t={t} />
-          ))}
+          {filtered.map((t) =>
+            alerta === 'conjunta' && (can('convivencia.dictamen') || can('directiva.intervene')) && openJointReviews(t).length > 0 ? (
+              <div key={t.id} className="flex flex-col sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <TicketRow t={t} />
+                </div>
+                <div className="px-5 pb-3 sm:pb-0">
+                  <Button size="sm" onClick={() => setReviewing(t)}>
+                    <CheckCircle2 className="h-4 w-4" /> Revisión conjunta realizada
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <TicketRow key={t.id} t={t} />
+            ),
+          )}
           {filtered.length === 0 && (
             <EmptyState icon={<Inbox className="h-6 w-6" />} title="No se encontraron tickets" text="Ajuste los filtros o el texto de búsqueda." />
           )}
         </div>
       </Card>
+      {reviewing && <JointReviewModal ticket={visibleTickets.find((x) => x.id === reviewing.id) ?? reviewing} open onClose={() => setReviewing(null)} />}
     </div>
   );
 }

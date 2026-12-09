@@ -134,8 +134,8 @@ export function Dashboard() {
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
           <span className="font-medium">Revisión conjunta Dirección – Convivencia:</span>
           <span className="flex-1">{conjuntas.length} caso(s) pendiente(s) de revisar en conjunto</span>
-          <a href={`#/tickets/${conjuntas[0].id}`} className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
-            Ver <ArrowRight className="h-4 w-4" />
+          <a href="#/tickets?alerta=conjunta" className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
+            Ver casos <ArrowRight className="h-4 w-4" />
           </a>
         </div>
       )}
@@ -145,8 +145,8 @@ export function Dashboard() {
           <Gavel className="h-4 w-4 shrink-0 text-brand-600" />
           <span className="font-medium">Nuevos dictámenes de Convivencia:</span>
           <span className="flex-1">{sinNota.length} caso(s) con dictamen reciente</span>
-          <a href={`#/tickets/${sinNota[0].id}`} className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
-            Ver <ArrowRight className="h-4 w-4" />
+          <a href="#/tickets?alerta=dictamen" className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
+            Ver casos <ArrowRight className="h-4 w-4" />
           </a>
         </div>
       )}
@@ -158,8 +158,8 @@ export function Dashboard() {
           <span className="flex-1">
             {criticos.length} caso(s) de prioridad crítica en curso
           </span>
-          <a href={`#/tickets/${criticos[0].id}`} className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
-            Revisar <ArrowRight className="h-4 w-4" />
+          <a href="#/tickets?alerta=criticos" className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
+            Ver casos <ArrowRight className="h-4 w-4" />
           </a>
         </div>
       )}

@@ -30,7 +30,7 @@ export function TicketRow({ t }: { t: Ticket }) {
             {ticketDate(t)} · <span className="font-semibold text-slate-700">{ticketNumber(t)}</span>
           </span>
           <PrioridadBadge prioridad={t.prioridad} />
-          <EstadoBadge estado={t.estado} />
+          <EstadoBadge estado={t.estado} cierre={t.cierre} />
           {conjunta && (
             <Badge className="bg-amber-50 text-amber-800 ring-amber-300">
               <AlertTriangle className="h-3 w-3" /> Revisar en conjunto

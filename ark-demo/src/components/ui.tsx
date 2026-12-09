@@ -85,12 +85,13 @@ const ESTADO_STYLES: Record<Estado, { cls: string; dot: string }> = {
   Derivado: { cls: 'bg-violet-50 text-violet-800 ring-violet-200', dot: 'bg-violet-600' },
   Cerrado: { cls: 'bg-slate-100 text-slate-700 ring-slate-200', dot: 'bg-slate-500' },
 };
-export function EstadoBadge({ estado }: { estado: Estado }) {
+export function EstadoBadge({ estado, cierre }: { estado: Estado; cierre?: { tipo: string } }) {
   const s = ESTADO_STYLES[estado];
+  const conjunta = estado === 'Cerrado' && cierre?.tipo === 'Revisión conjunta';
   return (
-    <Badge className={s.cls}>
-      <span className={cx('h-1.5 w-1.5 rounded-full', s.dot)} />
-      {estado}
+    <Badge className={conjunta ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : s.cls}>
+      <span className={cx('h-1.5 w-1.5 rounded-full', conjunta ? 'bg-emerald-600' : s.dot)} />
+      {conjunta ? 'Cerrado / Revisión conjunta' : estado}
     </Badge>
   );
 }

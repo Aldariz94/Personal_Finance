@@ -135,7 +135,7 @@ function TicketTable({ rows, family }: { rows: Row[]; family?: boolean }) {
               {via && <span className="text-xs text-emerald-800">{via} ·</span>}
               <RolBadge rol={rol} />
               <PrioridadBadge prioridad={t.prioridad} />
-              <EstadoBadge estado={t.estado} />
+              <EstadoBadge estado={t.estado} cierre={t.cierre} />
             </div>
           </a>
         </li>

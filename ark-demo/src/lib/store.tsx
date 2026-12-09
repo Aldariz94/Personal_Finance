@@ -64,7 +64,8 @@ interface Store {
   updateTicketStatus: (ticketId: string, patch: { estado?: Estado; prioridad?: Prioridad }) => void;
   addDictamen: (ticketId: string, conclusion: string, medidas: string) => void;
   addIntervention: (ticketId: string, dictamenId: string, tipo: RespuestaTipo, text: string) => void;
-  resolveJointReview: (ticketId: string, interventionId: string) => void;
+  /** Marca la revisión conjunta como realizada (todas las pendientes si no se indica una) y opcionalmente cierra el caso. */
+  resolveJointReview: (ticketId: string, opts: { interventionId?: string; acuerdo?: string; cerrar: boolean }) => void;
   addInterview: (
     ticketId: string,
     data: Omit<Interview, 'id' | 'responsableId' | 'responsableName' | 'rolEnCaso' | 'cambio' | 'rolAnterior'>,
@@ -175,7 +176,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (patch.estado && patch.estado !== t.estado) entries.push(activity(`Estado cambiado de "${t.estado}" a "${patch.estado}"`));
       if (patch.prioridad && patch.prioridad !== t.prioridad)
         entries.push(activity(`Prioridad cambiada de "${t.prioridad}" a "${patch.prioridad}"`));
-      return { ...t, ...patch, activity: [...t.activity, ...entries] };
+      const cierre = patch.estado && patch.estado !== 'Cerrado' ? undefined : t.cierre;
+      return { ...t, ...patch, cierre, activity: [...t.activity, ...entries] };
     });
 
   const addDictamen = (ticketId: string, conclusion: string, medidas: string) => {
@@ -213,12 +215,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const resolveJointReview = (ticketId: string, interventionId: string) =>
-    patchTicket(ticketId, (t) => ({
-      ...t,
-      interventions: t.interventions.map((i) => (i.id === interventionId ? { ...i, resueltaAt: new Date().toISOString(), resueltaPor: me.nombre } : i)),
-      activity: [...t.activity, activity('Revisión conjunta con Dirección marcada como realizada')],
-    }));
+  const resolveJointReview: Store['resolveJointReview'] = (ticketId, { interventionId, acuerdo, cerrar }) =>
+    patchTicket(ticketId, (t) => {
+      const now = new Date().toISOString();
+      const target = (i: Intervention) => i.tipo === 'Revisar en conjunto' && !i.resueltaAt && (!interventionId || i.id === interventionId);
+      const entries = [activity(`Revisión conjunta Dirección – Convivencia realizada${acuerdo?.trim() ? `: ${acuerdo.trim()}` : ''}`)];
+      if (cerrar && t.estado !== 'Cerrado') entries.push(activity(`Estado cambiado de "${t.estado}" a "Cerrado" (revisión conjunta)`));
+      return {
+        ...t,
+        interventions: t.interventions.map((i) => (target(i) ? { ...i, resueltaAt: now, resueltaPor: me.nombre, acuerdo: acuerdo?.trim() || undefined } : i)),
+        ...(cerrar ? { estado: 'Cerrado' as const, cierre: { tipo: 'Revisión conjunta' as const, at: now, por: me.nombre } } : {}),
+        activity: [...t.activity, ...entries],
+      };
+    });
 
   const addInterview: Store['addInterview'] = (ticketId, data, change = { kind: 'none' }) => {
     setDb((d) => {

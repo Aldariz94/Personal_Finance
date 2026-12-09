@@ -15,7 +15,7 @@ import { COURSES, courseLabel } from '../lib/courses';
 import { PERFIL_TEMPLATES } from '../lib/permissions';
 import { formatRut, toISODate } from '../lib/utils';
 
-export const DB_VERSION = 11;
+export const DB_VERSION = 12;
 
 /* ---------- PRNG determinista para datos reproducibles ---------- */
 function mulberry32(seed: number) {
@@ -192,7 +192,7 @@ interface TicketDef {
     d: number;
     conclusion: string;
     medidas: string;
-    resp?: { d: number; tipo: RespuestaTipo; text: string; res?: number }[];
+    resp?: { d: number; tipo: RespuestaTipo; text: string; res?: number; acuerdo?: string }[];
   }[];
   en?: InterviewDef[];
 }
@@ -253,7 +253,7 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       lugar: 'Patio central',
       st: [[9, 5, 'Involucrado/a'], [10, 2, 'Afectado/a']], ad: [['a4', 'Testigo']],
       dic: [
-        { d: 1, conclusion: 'Falta gravísima acreditada: agresión física con lesión leve durante el recreo.', medidas: 'Suspensión de 2 días, medida formativa y carta informativa a ambas familias.', resp: [{ d: 1, tipo: 'Revisar en conjunto', res: 2, text: 'Propongo que revisemos juntas la suspensión antes de comunicarla, considerando el proceso del estudiante.' }] },
+        { d: 1, conclusion: 'Falta gravísima acreditada: agresión física con lesión leve durante el recreo.', medidas: 'Suspensión de 2 días, medida formativa y carta informativa a ambas familias.', resp: [{ d: 1, tipo: 'Revisar en conjunto', res: 2, acuerdo: 'Se reemplaza la suspensión por medida formativa y trabajo comunitario; se cierra el caso.', text: 'Propongo que revisemos juntas la suspensión antes de comunicarla, considerando el proceso del estudiante.' }] },
       ],
       en: [
         { d: 0, tipo: 'Alumno', ent: 's:10:2', motivo: 'Constatación y relato', resumen: 'Presenta enrojecimiento en pómulo. Se completa registro de accidente y se informa al apoderado.', acuerdos: 'Seguimiento por Inspectoría.', by: 'u2' },
@@ -493,7 +493,7 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
           authorId: director.id,
           authorName: director.nombre,
           authorCargo: director.cargo,
-          ...(r.res !== undefined ? { resueltaAt: at(r.res, 16, 0), resueltaPor: encargada.nombre } : {}),
+          ...(r.res !== undefined ? { resueltaAt: at(r.res, 16, 0), resueltaPor: encargada.nombre, acuerdo: r.acuerdo } : {}),
         })),
       ),
       interviews: (def.en ?? []).map((e, k) => {
@@ -513,6 +513,11 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       }),
       activity: [{ id: `${tid}_ac0`, at: clamp(createdAt).toISOString(), userName: creator.nombre, text: 'Ticket creado' }],
     };
+    // Caso cerrado tras revisión conjunta (acuerdo que indica cierre)
+    const cierreConjunto = (def.dic ?? []).flatMap((dc) => dc.resp ?? []).find((r) => r.res !== undefined && r.acuerdo?.includes('se cierra'));
+    if (cierreConjunto && def.estado === 'Cerrado') {
+      t.cierre = { tipo: 'Revisión conjunta', at: at(cierreConjunto.res!, 16, 0), por: encargada.nombre };
+    }
     if (def.estado !== 'Abierto') {
       t.activity.push({ id: `${tid}_ac1`, at: at(2, 16, 5), userName: user('u2').nombre, text: `Estado cambiado de "Abierto" a "${def.estado}"` });
     }

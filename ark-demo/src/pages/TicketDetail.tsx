@@ -45,7 +45,7 @@ export function TicketDetail({ id }: { id: string }) {
           <span className="rounded-md bg-brand-800 px-2 py-0.5 text-xs font-semibold text-white">{ticketNumber(ticket)}</span>
           <span className="text-xs text-slate-500">Abierto el {ticketDate(ticket)}</span>
           <PrioridadBadge prioridad={ticket.prioridad} />
-          <EstadoBadge estado={ticket.estado} />
+          <EstadoBadge estado={ticket.estado} cierre={ticket.cierre} />
           <Badge className="bg-white text-slate-600 ring-slate-200">{ticket.categoria}</Badge>
         </div>
         <h1 className="mt-3 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{ticket.titulo}</h1>

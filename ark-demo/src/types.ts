@@ -92,6 +92,8 @@ export interface Intervention {
   /** Para 'Revisar en conjunto': cuándo y quién marcó la revisión como realizada. */
   resueltaAt?: string;
   resueltaPor?: string;
+  /** Acuerdo alcanzado en la revisión conjunta. */
+  acuerdo?: string;
   createdAt: string;
   authorId: string;
   authorName: string;
@@ -126,6 +128,8 @@ export interface Ticket {
   id: string;
   /** Número correlativo único del caso. */
   numero: number;
+  /** Cómo se cerró el caso, cuando no es un cierre normal. */
+  cierre?: { tipo: 'Revisión conjunta'; at: string; por: string };
   titulo: string;
   categoria: string;
   descripcion: string;
