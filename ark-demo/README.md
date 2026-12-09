@@ -34,6 +34,17 @@ npm run preview    # prueba local del build
 El build usa rutas relativas (`base: './'`) y navegación con hash (`#/tickets`), por lo que
 funciona en cualquier subdominio o subcarpeta sin configuración adicional del servidor.
 
+## Acceso (login de demostración)
+
+La pantalla de inicio de sesión viene con los datos ya completados; basta con presionar **Ingresar**:
+
+- Correo: `direccion@colegiosanjose.cl` (Directora, Marcela Burgos)
+- Contraseña: `Ark2026!`
+
+El login es simulado: acepta cualquier contraseña y entra con el usuario cuyo correo coincida
+(también sirven `convivencia@colegiosanjose.cl` e `inspectoria@colegiosanjose.cl`).
+La sesión se mantiene al recargar; el botón **Salir** vuelve a la pantalla de acceso.
+
 ## Guion sugerido para la demo
 
 1. **Directora** → Dashboard: KPIs, alerta de casos críticos, distribución por nivel/curso.

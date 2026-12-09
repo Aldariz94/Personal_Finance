@@ -8,16 +8,19 @@ import { NewTicket } from './pages/NewTicket';
 import { Students } from './pages/Students';
 import { Users } from './pages/Users';
 import { NoAccess } from './components/ui';
+import { Login } from './pages/Login';
 
 export default function App() {
   const [section, param] = useRoute();
-  const { can } = useStore();
+  const { can, authed } = useStore();
   const nav = visibleNav(can);
   const home = nav[0]?.path ?? 'tickets';
 
   useEffect(() => {
-    if (!section) navigate(`/${home}`);
-  }, [section, home]);
+    if (authed && !section) navigate(`/${home}`);
+  }, [section, home, authed]);
+
+  if (!authed) return <Login />;
 
   let page: React.ReactNode;
   switch (section) {

@@ -5,6 +5,7 @@ import { courseLabel, courseName, LAST_COURSE } from './courses';
 import { uid } from './utils';
 
 const STORAGE_KEY = 'ark-demo-db';
+const AUTH_KEY = 'ark-demo-auth';
 
 function load(): DB {
   try {
@@ -41,6 +42,9 @@ export interface NewTicketInput {
 }
 
 interface Store {
+  authed: boolean;
+  login: (email: string) => boolean;
+  logout: () => void;
   db: DB;
   me: User;
   can: (p: Permission) => boolean;
@@ -68,6 +72,7 @@ const Ctx = createContext<Store | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<DB>(load);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [authed, setAuthed] = useState(() => localStorage.getItem(AUTH_KEY) === '1');
   const first = useRef(true);
 
   useEffect(() => {
@@ -258,7 +263,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ),
     }));
 
+  const login = (email: string): boolean => {
+    const u = db.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && x.activo);
+    if (!u) return false;
+    localStorage.setItem(AUTH_KEY, '1');
+    setDb((d) => ({ ...d, currentUserId: u.id }));
+    setAuthed(true);
+    return true;
+  };
+
+  const logout = () => {
+    localStorage.removeItem(AUTH_KEY);
+    setAuthed(false);
+    window.location.hash = '';
+  };
+
   const value: Store = {
+    authed,
+    login,
+    logout,
     db,
     me,
     can,

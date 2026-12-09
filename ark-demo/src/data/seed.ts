@@ -14,7 +14,7 @@ import { COURSES, courseLabel } from '../lib/courses';
 import { PERFIL_TEMPLATES } from '../lib/permissions';
 import { formatRut, toISODate } from '../lib/utils';
 
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 /* ---------- PRNG determinista para datos reproducibles ---------- */
 function mulberry32(seed: number) {
@@ -41,7 +41,7 @@ function seedUsers(): User[] {
   return [
     {
       id: 'u1',
-      nombre: 'María Teresa Undurraga Lyon',
+      nombre: 'Marcela Burgos',
       cargo: 'Directora',
       email: 'direccion@colegiosanjose.cl',
       perfil: 'Directora',

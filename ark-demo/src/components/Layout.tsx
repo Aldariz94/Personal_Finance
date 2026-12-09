@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Info,
   AlertCircle,
+  LogOut,
 } from 'lucide-react';
 import { navigate, useStore } from '../lib/store';
 import type { Permission } from '../types';
@@ -185,7 +186,7 @@ function Toasts() {
 }
 
 export function Layout({ current, children }: { current: string; children: ReactNode }) {
-  const { resetDemo, notify } = useStore();
+  const { resetDemo, notify, logout } = useStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -225,6 +226,10 @@ export function Layout({ current, children }: { current: string; children: React
               <Button variant="secondary" size="sm" onClick={() => setConfirmReset(true)} title="Restablecer datos demo">
                 <RotateCcw className="h-4 w-4" />
                 <span className="hidden sm:inline">Restablecer datos demo</span>
+              </Button>
+              <Button variant="ghost" size="sm" onClick={logout} title="Cerrar sesión" aria-label="Cerrar sesión">
+                <LogOut className="h-4 w-4" />
+                <span className="hidden xl:inline">Salir</span>
               </Button>
             </div>
           </div>
