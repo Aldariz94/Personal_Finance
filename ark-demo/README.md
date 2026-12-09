@@ -4,7 +4,12 @@ Demo interactiva de alta fidelidad (React + TypeScript + Tailwind CSS) para la g
 convivencia escolar de un colegio de Prekínder a 4° Medio. Funciona **100 % en el navegador**:
 no requiere backend ni base de datos; los datos de ejemplo se guardan en `localStorage`.
 
-## Ejecutar en local
+## Ver la demo en su PC (sin instalar nada)
+
+Abra `deploy/ARK-demo.html` con doble clic (Chrome, Edge o Firefox). Es un único archivo
+autocontenido; funciona sin internet. Para regenerarlo: `npm run build:local` (sale en `dist-local/`).
+
+## Ejecutar en local (desarrollo)
 
 ```bash
 npm install
