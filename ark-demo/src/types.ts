@@ -13,6 +13,9 @@ export const PRIORIDADES: Prioridad[] = ['Baja', 'Media', 'Alta', 'Crítica'];
 export type InterviewTipo = 'Alumno' | 'Apoderado' | 'Docente';
 export const INTERVIEW_TIPOS: InterviewTipo[] = ['Alumno', 'Apoderado', 'Docente'];
 
+export type RespuestaTipo = 'Ratifica' | 'Recomienda ajustes' | 'Observación';
+export const RESPUESTA_TIPOS: RespuestaTipo[] = ['Ratifica', 'Recomienda ajustes', 'Observación'];
+
 export type Permission =
   | 'dashboard.view'
   | 'tickets.create'
@@ -20,6 +23,7 @@ export type Permission =
   | 'tickets.view_all'
   | 'tickets.manage'
   | 'interviews.manage'
+  | 'convivencia.dictamen'
   | 'directiva.intervene'
   | 'students.view'
   | 'students.promote'
@@ -68,8 +72,22 @@ export interface TicketAdult {
   rol: Rol;
 }
 
+/** Dictamen emitido por el/la Encargado/a de Convivencia Escolar. */
+export interface Dictamen {
+  id: string;
+  conclusion: string;
+  medidas: string;
+  createdAt: string;
+  authorId: string;
+  authorName: string;
+  authorCargo: string;
+}
+
+/** Lineamiento de Dirección en respuesta a un dictamen de Convivencia. */
 export interface Intervention {
   id: string;
+  dictamenId: string;
+  tipo: RespuestaTipo;
   text: string;
   createdAt: string;
   authorId: string;
@@ -113,6 +131,7 @@ export interface Ticket {
   year: number;
   students: TicketStudent[];
   adults: TicketAdult[];
+  dictamenes: Dictamen[];
   interventions: Intervention[];
   interviews: Interview[];
   activity: ActivityEntry[];

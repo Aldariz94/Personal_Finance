@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, CalendarCheck2, FolderOpen, Hourglass, Inbox, PlusCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarCheck2, FolderOpen, Gavel, Hourglass, Inbox, PlusCircle } from 'lucide-react';
+import { pendingDictamenes } from '../lib/dictamen';
 import { navigate, useStore } from '../lib/store';
 import { COURSES, NIVELES } from '../lib/courses';
 import { ESTADOS, type Estado } from '../types';
@@ -91,6 +92,7 @@ export function Dashboard() {
   const total = tickets.length || 1;
   const monthName = new Date().toLocaleDateString('es-CL', { month: 'long' });
   const criticos = tickets.filter((t) => t.prioridad === 'Crítica' && t.estado !== 'Cerrado');
+  const porRevisar = visibleTickets.filter((t) => pendingDictamenes(t).length > 0);
 
   return (
     <div>
@@ -126,12 +128,25 @@ export function Dashboard() {
         <Kpi label="Entrevistas del mes" value={kpis.entrevistas} icon={<CalendarCheck2 className="h-5 w-5" />} tone="bg-emerald-50 text-emerald-700" hint={`Registradas en ${monthName}`} />
       </div>
 
+      {can('directiva.intervene') && porRevisar.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-gold-300 bg-gold-100/70 px-4 py-3 text-sm text-brand-900">
+          <Gavel className="h-4 w-4 shrink-0 text-gold-700" />
+          <span className="font-medium">Dictámenes de Convivencia por revisar:</span>
+          <span className="flex-1">
+            {porRevisar.length} caso(s) esperan el lineamiento de Dirección ({porRevisar.map((c) => c.folio).join(', ')})
+          </span>
+          <a href={`#/tickets/${porRevisar[0].id}`} className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
+            Revisar <ArrowRight className="h-4 w-4" />
+          </a>
+        </div>
+      )}
+
       {criticos.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span className="font-medium">Atención Dirección:</span>
+          <span className="font-medium">Casos críticos abiertos:</span>
           <span className="flex-1">
-            {criticos.length} caso(s) crítico(s) requieren lineamiento: {criticos.map((c) => c.folio).join(', ')}
+            {criticos.length} caso(s) de prioridad crítica en curso: {criticos.map((c) => c.folio).join(', ')}
           </span>
           <a href={`#/tickets/${criticos[0].id}`} className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
             Revisar <ArrowRight className="h-4 w-4" />

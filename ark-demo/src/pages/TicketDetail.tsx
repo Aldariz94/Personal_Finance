@@ -9,12 +9,12 @@ import {
   MessageSquareText,
   Plus,
   School,
-  Stamp,
   User as UserIcon,
   UserRound,
   Users,
 } from 'lucide-react';
 import { navigate, useStore } from '../lib/store';
+import { DictamenSection } from '../components/DictamenSection';
 import { courseLabel } from '../lib/courses';
 import { ESTADOS, INTERVIEW_TIPOS, PRIORIDADES, type Estado, type InterviewTipo, type Prioridad } from '../types';
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, EstadoBadge, Field, Input, NoAccess, PrioridadBadge, RolBadge, Select, Textarea } from '../components/ui';
@@ -27,11 +27,10 @@ const TIPO_STYLE: Record<InterviewTipo, string> = {
 };
 
 export function TicketDetail({ id }: { id: string }) {
-  const { db, can, me, visibleTickets, student, adult, updateTicketStatus, addIntervention, addInterview, notify } = useStore();
+  const { db, can, visibleTickets, student, adult, updateTicketStatus, addInterview, notify } = useStore();
   const ticket = visibleTickets.find((t) => t.id === id);
   const exists = db.tickets.some((t) => t.id === id);
 
-  const [ivText, setIvText] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ tipo: 'Alumno' as InterviewTipo, entrevistado: '', fecha: toLocalInput(new Date()), motivo: '', resumen: '', acuerdos: '' });
 
@@ -56,16 +55,8 @@ export function TicketDetail({ id }: { id: string }) {
     );
   }
 
-  const canSeeReserved = can('tickets.view_all') || can('directiva.intervene') || can('interviews.manage');
+  const canSeeReserved = can('tickets.view_all') || can('directiva.intervene') || can('interviews.manage') || can('convivencia.dictamen');
   const interviews = [...ticket.interviews].sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const interventions = [...ticket.interventions].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-
-  const submitIntervention = () => {
-    if (ivText.trim().length < 5) return notify('Escriba la observación de Dirección antes de firmar.', 'error');
-    addIntervention(ticket.id, ivText);
-    setIvText('');
-    notify('Intervención de Dirección registrada y firmada.');
-  };
 
   const submitInterview = () => {
     if (!form.entrevistado.trim() || !form.resumen.trim()) return notify('Complete al menos el entrevistado y el resumen.', 'error');
@@ -109,70 +100,7 @@ export function TicketDetail({ id }: { id: string }) {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          {/* Intervención directiva */}
-          <section className="overflow-hidden rounded-xl border-2 border-gold-300 bg-gradient-to-b from-gold-100/70 to-white shadow-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold-300/60 px-5 py-4">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-gold-500 p-2 text-brand-950">
-                  <Stamp className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold uppercase tracking-wide text-brand-900">Intervención / Lineamiento de Dirección</h2>
-                  <p className="text-xs text-gold-700">Observaciones con fecha, hora y firma automática</p>
-                </div>
-              </div>
-              <Badge className="bg-white text-gold-700 ring-gold-300">{ticket.interventions.length} registro(s)</Badge>
-            </div>
-            <div className="space-y-4 p-5">
-              {!canSeeReserved ? (
-                <p className="flex items-center gap-2 text-sm text-slate-500">
-                  <Lock className="h-4 w-4" /> Contenido reservado al equipo directivo y de convivencia.
-                </p>
-              ) : interventions.length === 0 ? (
-                <p className="text-sm text-slate-500">Aún no hay lineamientos de Dirección para este caso.</p>
-              ) : (
-                interventions.map((iv) => (
-                  <article key={iv.id} className="rounded-lg border border-gold-300/60 bg-white p-4">
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-800">{iv.text}</p>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-slate-200 pt-3">
-                      <div className="flex items-center gap-2">
-                        <Avatar name={iv.authorName} size="sm" tone="gold" />
-                        <div className="text-xs">
-                          <p className="font-semibold italic text-brand-900" style={{ fontFamily: 'Georgia, serif' }}>
-                            {iv.authorName}
-                          </p>
-                          <p className="text-slate-500">{iv.authorCargo}</p>
-                        </div>
-                      </div>
-                      <span className="text-xs text-slate-500">Firmado el {fmtDateTime(iv.createdAt)}</span>
-                    </div>
-                  </article>
-                ))
-              )}
-
-              {can('directiva.intervene') ? (
-                <div className="rounded-lg border border-slate-200 bg-white p-4">
-                  <Textarea
-                    placeholder="Escriba aquí el lineamiento o instrucción de Dirección para este caso…"
-                    value={ivText}
-                    onChange={(e) => setIvText(e.target.value)}
-                  />
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-slate-500">
-                      Se firmará como <strong className="text-slate-700">{me.nombre}</strong> · {me.cargo}
-                    </span>
-                    <Button variant="gold" onClick={submitIntervention}>
-                      <Stamp className="h-4 w-4" /> Firmar y registrar
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <p className="flex items-center gap-2 text-xs text-slate-500">
-                  <Lock className="h-3.5 w-3.5" /> Solo usuarios con permiso <code className="rounded bg-slate-100 px-1">directiva.intervene</code> pueden registrar lineamientos.
-                </p>
-              )}
-            </div>
-          </section>
+          <DictamenSection ticket={ticket} canSeeReserved={canSeeReserved} />
 
           {/* Entrevistas */}
           <Card>

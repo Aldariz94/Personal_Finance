@@ -53,8 +53,10 @@ La sesión se mantiene al recargar; el botón **Salir** vuelve a la pantalla de 
 ## Guion sugerido para la demo
 
 1. **Directora** → Dashboard: KPIs, alerta de casos críticos, distribución por nivel/curso.
-2. Abrir el caso crítico → escribir un **Lineamiento de Dirección** (firma automática con fecha/hora)
-   y agregar una **entrevista** a la bitácora.
+2. Aviso dorado **"Dictámenes de Convivencia por revisar"** → abrir el caso. La Encargada de Convivencia
+   ya emitió su dictamen (conclusión + medidas propuestas); la Directora deja su **Lineamiento de Dirección**
+   sobre ese dictamen: *Ratifica*, *Recomienda ajustes* u *Observación* (firma automática con fecha/hora).
+   Agregar también una **entrevista** a la bitácora.
 3. Clic en la estudiante afectada → **Hoja de Vida**: el caso de 2025 aparece como
    "6° Básico A - 2025" y el actual como "7° Básico A - 2026". Ver la pestaña
    **Antecedentes de Apoderados / Familia** (conflicto de su apoderada con una docente,
@@ -65,7 +67,7 @@ La sesión se mantiene al recargar; el botón **Salir** vuelve a la pantalla de 
    un apoderado creado al vuelo, vinculado como "Apoderado/a de: …".
 6. Cambiar a **Inspector / Informante** en "Ver como": solo ve Bandeja + Nuevo Ticket, y solo
    sus propios reportes; los lineamientos y entrevistas aparecen como reservados.
-7. Cambiar a **Encargada de Convivencia**: gestiona casos y entrevistas, pero en
+7. Cambiar a **Encargada de Convivencia**: gestiona casos y entrevistas y **emite dictámenes** (botón "Emitir dictamen"), pero en
    Usuarios y Permisos la matriz es de solo lectura y no puede eliminar usuarios.
 8. Volver a **Directora** → Usuarios y Permisos: marcar/desmarcar permisos y comprobar
    el efecto al cambiar de usuario.

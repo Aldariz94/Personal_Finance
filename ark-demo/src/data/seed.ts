@@ -5,6 +5,7 @@ import type {
   Estado,
   InterviewTipo,
   Prioridad,
+  RespuestaTipo,
   Rol,
   Student,
   Ticket,
@@ -14,7 +15,7 @@ import { COURSES, courseLabel } from '../lib/courses';
 import { PERFIL_TEMPLATES } from '../lib/permissions';
 import { formatRut, toISODate } from '../lib/utils';
 
-export const DB_VERSION = 6;
+export const DB_VERSION = 8;
 
 /* ---------- PRNG determinista para datos reproducibles ---------- */
 function mulberry32(seed: number) {
@@ -178,7 +179,12 @@ interface TicketDef {
   by: string;
   st: [number, number, Rol][];
   ad: [string, Rol][];
-  iv?: [number, string][];
+  dic?: {
+    d: number;
+    conclusion: string;
+    medidas: string;
+    resp?: { d: number; tipo: RespuestaTipo; text: string }[];
+  }[];
   en?: InterviewDef[];
 }
 
@@ -221,7 +227,10 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Se detectan mensajes ofensivos y stickers editados con la imagen de una estudiante, difundidos en el grupo de WhatsApp del curso. La apoderada aporta capturas de pantalla.',
       lugar: 'Redes sociales / fuera del establecimiento',
       st: [[8, 0, 'Afectado/a'], [8, 1, 'Involucrado/a'], [8, 3, 'Involucrado/a'], [8, 4, 'Testigo']], ad: [['a10', 'Testigo']],
-      iv: [[1, 'Se instruye activar protocolo de ciberacoso conforme al Reglamento Interno. Priorizar contención de la estudiante afectada y citar a apoderados de involucrados dentro de 48 horas.'], [20, 'Se valida cierre del caso. Mantener monitoreo preventivo durante el semestre y reforzar unidad de ciudadanía digital en Orientación.']],
+      dic: [
+        { d: 1, conclusion: 'Se acredita ciberacoso entre pares conforme al Reglamento Interno. Dos estudiantes reconocen la autoría del montaje difundido en el grupo del curso.', medidas: 'Activar protocolo de ciberacoso; acompañamiento psicológico a la estudiante afectada; medida formativa y disculpas reparatorias de los involucrados; citación de apoderados en 48 horas.', resp: [{ d: 2, tipo: 'Ratifica', text: 'Se ratifica lo propuesto por Convivencia. Priorizar la contención de la estudiante afectada y resguardar su identidad en el curso.' }] },
+        { d: 20, conclusion: 'Medidas cumplidas. No se registran nuevos episodios en las últimas tres semanas.', medidas: 'Cierre del caso con monitoreo preventivo durante el semestre.', resp: [{ d: 21, tipo: 'Recomienda ajustes', text: 'Se aprueba el cierre. Se recomienda además reforzar la unidad de ciudadanía digital en Orientación para todo el curso.' }] },
+      ],
       en: [
         { d: 1, tipo: 'Alumno', ent: 's:8:0', motivo: 'Contención y relato de los hechos', resumen: 'La estudiante relata sentirse expuesta y avergonzada. Identifica a dos compañeros como autores del montaje.', acuerdos: 'Acompañamiento semanal con Psicología. Se resguarda su identidad en el curso.', by: 'u2' },
         { d: 2, tipo: 'Apoderado', ent: 'a:a10', motivo: 'Información del protocolo', resumen: 'Se informa a la apoderada las medidas adoptadas. Manifiesta conformidad y aporta nuevas capturas.', acuerdos: 'Reunión de seguimiento en 15 días.', by: 'u2' },
@@ -234,7 +243,9 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Durante el segundo recreo se produce un empujón y golpe de puño entre estudiantes de 8° Básico. El inspector separa a los estudiantes y los deriva a Convivencia.',
       lugar: 'Patio central',
       st: [[9, 5, 'Involucrado/a'], [10, 2, 'Afectado/a']], ad: [['a4', 'Testigo']],
-      iv: [[1, 'Aplicar medida formativa y suspensión según gradualidad del RICE. Informar a ambas familias por escrito.']],
+      dic: [
+        { d: 1, conclusion: 'Falta gravísima acreditada: agresión física con lesión leve durante el recreo.', medidas: 'Suspensión de 2 días, medida formativa y carta informativa a ambas familias.', resp: [{ d: 1, tipo: 'Recomienda ajustes', text: 'Se recomienda privilegiar la medida formativa por sobre la suspensión, considerando el proceso del estudiante. Mantener comunicación escrita con ambas familias.' }] },
+      ],
       en: [
         { d: 0, tipo: 'Alumno', ent: 's:10:2', motivo: 'Constatación y relato', resumen: 'Presenta enrojecimiento en pómulo. Se completa registro de accidente y se informa al apoderado.', acuerdos: 'Seguimiento por Inspectoría.', by: 'u2' },
         { d: 1, tipo: 'Docente', ent: 'a:a4', motivo: 'Testimonio', resumen: 'El auxiliar confirma que la agresión fue iniciada por el estudiante involucrado.', acuerdos: '—', by: 'u2' },
@@ -253,7 +264,9 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Profesor jefe informa cambios conductuales, descuido en higiene y relato de situaciones complejas en el hogar. Se activa protocolo de vulneración de derechos.',
       lugar: 'Sala de clases',
       st: [[12, 3, 'Afectado/a']], ad: [['a8', 'Testigo']],
-      iv: [[0, 'Activar protocolo de vulneración de derechos de inmediato. Derivar a OPD dentro de 24 horas y resguardar confidencialidad absoluta. Informar a Dirección cada avance.']],
+      dic: [
+        { d: 0, conclusion: 'Se observan indicadores de posible vulneración de derechos informados por el profesor jefe.', medidas: 'Activar protocolo de vulneración de derechos; derivación a OPD dentro de 24 horas; acompañamiento de Psicología; confidencialidad absoluta.', resp: [{ d: 0, tipo: 'Ratifica', text: 'Se ratifica de inmediato. Resguardar confidencialidad absoluta e informar a Dirección cada avance.' }] },
+      ],
       en: [
         { d: 0, tipo: 'Alumno', ent: 's:12:3', motivo: 'Escucha activa', resumen: 'Se realiza entrevista de primera acogida sin indagar detalles, según protocolo.', acuerdos: 'Derivación a OPD. Acompañamiento de Psicología.', by: 'u2' },
         { d: 1, tipo: 'Docente', ent: 'a:a8', motivo: 'Antecedentes del curso', resumen: 'El profesor describe baja en rendimiento e inasistencias desde agosto.', acuerdos: 'Registro semanal de asistencia y observaciones.', by: 'u2' },
@@ -281,7 +294,12 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Durante la reunión de apoderados, una apoderada increpa verbalmente y en tono amenazante a la profesora jefe frente a otros apoderados.',
       lugar: 'Sala 7° Básico A',
       st: [], ad: [['a10', 'Involucrado/a'], ['a1', 'Afectado/a']],
-      iv: [[2, 'Se respalda a la docente. Citar a la apoderada a entrevista con Dirección. Recordar compromisos del Reglamento Interno sobre trato respetuoso.'], [30, 'Apoderada asiste a entrevista y presenta disculpas. Se mantiene mediación con la docente antes de cerrar.']],
+      dic: [
+        { d: 2, conclusion: 'La apoderada transgrede el deber de trato respetuoso hacia una funcionaria, establecido en el Reglamento Interno.', medidas: 'Citación de la apoderada a entrevista; registro en ficha; mediación posterior con la docente.', resp: [
+          { d: 2, tipo: 'Recomienda ajustes', text: 'Se respalda a la docente. Se recomienda que la citación la realice directamente Dirección, dada la gravedad del hecho.' },
+          { d: 30, tipo: 'Observación', text: 'La apoderada asistió y presentó disculpas. Mantener la mediación con la docente antes de cerrar el caso.' },
+        ] },
+      ],
       en: [
         { d: 1, tipo: 'Docente', ent: 'a:a1', motivo: 'Contención a funcionaria', resumen: 'La profesora relata la situación y manifiesta sentirse afectada.', acuerdos: 'Apoyo del equipo directivo; no quedará sola en próximas reuniones.', by: 'u2' },
         { d: 6, tipo: 'Apoderado', ent: 'a:a10', motivo: 'Citación de Dirección', resumen: 'La apoderada explica molestia por notas de su hija. Reconoce que su reacción no fue adecuada.', acuerdos: 'Canalizar inquietudes por conducto regular (profesora jefe → UTP).', by: 'u1' },
@@ -293,7 +311,9 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Estudiante recibe mensajes amenazantes por Instagram de un estudiante de 8° Básico luego de un partido del taller de fútbol. La familia teme por su seguridad a la salida.',
       lugar: 'Redes sociales / fuera del establecimiento',
       st: [[8, 0, 'Afectado/a'], [9, 1, 'Involucrado/a']], ad: [['a10', 'Testigo']],
-      iv: [[1, 'Caso prioritario. Coordinar acompañamiento en salida del establecimiento y citar a ambas familias esta semana. Evaluar denuncia si las amenazas persisten.']],
+      dic: [
+        { d: 1, conclusion: 'Las amenazas reiteradas por Instagram configuran posible ciberacoso, con riesgo para la integridad de la estudiante afectada a la salida del colegio.', medidas: 'Acompañamiento en la salida por Inspectoría; citación a ambas familias esta semana; resguardo de evidencia; evaluar denuncia si las amenazas persisten.' },
+      ],
       en: [{ d: 1, tipo: 'Alumno', ent: 's:8:0', motivo: 'Relato y contención', resumen: 'La estudiante muestra los mensajes y relata temor. Se resguarda evidencia.', acuerdos: 'Acompañamiento a la salida por Inspectoría durante la semana.', by: 'u2' }],
     },
     {
@@ -302,6 +322,9 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Estudiante insulta y amenaza a un compañero luego de una discusión por trabajo grupal. La docente detiene la clase.',
       lugar: 'Sala 8° Básico A',
       st: [[9, 5, 'Involucrado/a'], [9, 0, 'Afectado/a']], ad: [],
+      dic: [
+        { d: 2, conclusion: 'Se constata reiteración de agresiones verbales del estudiante involucrado hacia el mismo compañero.', medidas: 'Carta de compromiso; derivación a Psicología; plan de apoyo conductual y cambio de puesto.' },
+      ],
       en: [
         { d: 1, tipo: 'Alumno', ent: 's:9:0', motivo: 'Relato del estudiante afectado', resumen: 'Relata que no es la primera vez que recibe insultos de este compañero.', acuerdos: 'Cambio de puesto y seguimiento.', by: 'u2' },
         { d: 2, tipo: 'Apoderado', ent: 'Apoderado de estudiante involucrado', motivo: 'Información de medida', resumen: 'Se informa reiteración de faltas. Se considera el antecedente de repitencia y se propone plan de apoyo.', acuerdos: 'Derivación a Psicología y carta de compromiso.', by: 'u2' },
@@ -328,7 +351,9 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Inspector sorprende a dos estudiantes utilizando vaporizador en el baño durante el recreo. Se retiene el dispositivo.',
       lugar: 'Baño de varones, 2° piso',
       st: [[13, 0, 'Involucrado/a'], [13, 2, 'Involucrado/a']], ad: [],
-      iv: [[1, 'Aplicar protocolo de prevención de consumo. Enfoque formativo: taller SENDA para el curso y entrevista a familias.']],
+      dic: [
+        { d: 1, conclusion: 'Falta grave: consumo de vaporizador en dependencias del establecimiento.', medidas: 'Protocolo de prevención de consumo; entrevista con familias; taller SENDA para el curso.', resp: [{ d: 2, tipo: 'Ratifica', text: 'Se ratifica con enfoque preventivo y formativo.' }] },
+      ],
       en: [{ d: 2, tipo: 'Apoderado', ent: 'Apoderados de ambos estudiantes', motivo: 'Información y compromiso', resumen: 'Se informa la falta y el enfoque preventivo. Ambas familias colaboran.', acuerdos: 'Firma de compromiso y taller preventivo.', by: 'u2' }],
     },
     {
@@ -360,7 +385,9 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Apoderada denuncia que su hijo ha recibido comentarios discriminatorios por su origen de parte de compañeros, incluyendo publicaciones en redes.',
       lugar: 'Sala 2° Medio A / redes sociales',
       st: [[11, 0, 'Afectado/a']], ad: [['a7', 'Testigo'], ['a8', 'Testigo']],
-      iv: [[1, 'Activar protocolo de discriminación. Intervención en el curso con enfoque de inclusión y dignidad de la persona, en coherencia con nuestro Proyecto Educativo.']],
+      dic: [
+        { d: 1, conclusion: 'Se acreditan comentarios discriminatorios por origen, en sala y en redes sociales.', medidas: 'Activar protocolo de discriminación; intervención en el curso; informe de avance en 10 días hábiles.', resp: [{ d: 2, tipo: 'Recomienda ajustes', text: 'Se recomienda trabajar la intervención en el curso desde la dignidad de la persona propia de nuestro Proyecto Educativo, con participación del equipo de Pastoral.' }] },
+      ],
       en: [
         { d: 1, tipo: 'Apoderado', ent: 'a:a7', motivo: 'Recepción de denuncia', resumen: 'La apoderada entrega capturas y relata episodios desde mayo.', acuerdos: 'Informe de avance en 10 días hábiles.', by: 'u2' },
         { d: 2, tipo: 'Docente', ent: 'a:a8', motivo: 'Antecedentes', resumen: 'El profesor jefe confirma comentarios en clases que fueron corregidos en el momento.', acuerdos: 'Consejo de curso sobre respeto y diversidad.', by: 'u2' },
@@ -393,7 +420,9 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       desc: 'Estudiante con antecedente previo de vulneración acumula 40% de inasistencia. Se coordina con OPD y dupla psicosocial.',
       lugar: '—',
       st: [[12, 3, 'Afectado/a']], ad: [],
-      iv: [[2, 'Mantener coordinación con red de protección. Informar mensualmente a Dirección.']],
+      dic: [
+        { d: 1, conclusion: 'Ausentismo crítico (40 %) vinculado a antecedente previo de vulneración de derechos.', medidas: 'Coordinación con OPD y dupla psicosocial; visita domiciliaria.', resp: [{ d: 2, tipo: 'Ratifica', text: 'Mantener coordinación con la red de protección e informar mensualmente a Dirección.' }] },
+      ],
     },
     {
       date: ago(8, 13, 15), course: 1, cat: 'Conflicto entre apoderados', prio: 'Media', estado: 'En seguimiento', by: 'u3',
@@ -422,6 +451,7 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       return clamp(d).toISOString();
     };
     const director = user('u1');
+    const encargada = user('u2');
 
     const t: Ticket = {
       id: tid,
@@ -440,14 +470,27 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       year,
       students: def.st.map(([c, n, rol]) => ({ studentId: sid(c, n), rol, courseLabel: labelFor(sid(c, n), year) })),
       adults: def.ad.map(([adultId, rol]) => ({ adultId, rol })),
-      interventions: (def.iv ?? []).map(([d, text], k) => ({
-        id: `${tid}_iv${k}`,
-        text,
-        createdAt: at(d, 17, 40 + k),
-        authorId: director.id,
-        authorName: director.nombre,
-        authorCargo: director.cargo,
+      dictamenes: (def.dic ?? []).map((dc, k) => ({
+        id: `${tid}_dc${k}`,
+        conclusion: dc.conclusion,
+        medidas: dc.medidas,
+        createdAt: at(dc.d, 12, 10 + k),
+        authorId: encargada.id,
+        authorName: encargada.nombre,
+        authorCargo: encargada.cargo,
       })),
+      interventions: (def.dic ?? []).flatMap((dc, k) =>
+        (dc.resp ?? []).map((r, j) => ({
+          id: `${tid}_iv${k}_${j}`,
+          dictamenId: `${tid}_dc${k}`,
+          tipo: r.tipo,
+          text: r.text,
+          createdAt: at(r.d, 17, 40 + j),
+          authorId: director.id,
+          authorName: director.nombre,
+          authorCargo: director.cargo,
+        })),
+      ),
       interviews: (def.en ?? []).map((e, k) => {
         const r = user(e.by);
         return {

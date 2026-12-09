@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Adult, DB, Estado, Intervention, Interview, Permission, Prioridad, Student, Ticket, User } from '../types';
+import type { Adult, DB, Dictamen, Estado, Intervention, Interview, Permission, Prioridad, RespuestaTipo, Student, Ticket, User } from '../types';
 import { createSeed, DB_VERSION } from '../data/seed';
 import { courseLabel, courseName, LAST_COURSE } from './courses';
 import { uid } from './utils';
@@ -55,7 +55,8 @@ interface Store {
   resetDemo: () => void;
   createTicket: (input: NewTicketInput) => Ticket;
   updateTicketStatus: (ticketId: string, patch: { estado?: Estado; prioridad?: Prioridad }) => void;
-  addIntervention: (ticketId: string, text: string) => void;
+  addDictamen: (ticketId: string, conclusion: string, medidas: string) => void;
+  addIntervention: (ticketId: string, dictamenId: string, tipo: RespuestaTipo, text: string) => void;
   addInterview: (ticketId: string, data: Omit<Interview, 'id' | 'responsableId' | 'responsableName'>) => void;
   promoteStudent: (studentId: string, mode: 'promote' | 'repeat') => string;
   undoPromotion: (studentId: string) => void;
@@ -149,6 +150,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...input.existingAdults,
         ...newAdults.map((a, i) => ({ adultId: a.id, rol: input.newAdults[i].rol })),
       ],
+      dictamenes: [],
       interventions: [],
       interviews: [],
       activity: [{ id: uid('ac'), at: createdAt, userName: me.nombre, text: 'Ticket creado' }],
@@ -166,9 +168,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return { ...t, ...patch, activity: [...t.activity, ...entries] };
     });
 
-  const addIntervention = (ticketId: string, text: string) => {
+  const addDictamen = (ticketId: string, conclusion: string, medidas: string) => {
+    const dc: Dictamen = {
+      id: uid('dc'),
+      conclusion: conclusion.trim(),
+      medidas: medidas.trim() || '—',
+      createdAt: new Date().toISOString(),
+      authorId: me.id,
+      authorName: me.nombre,
+      authorCargo: me.cargo,
+    };
+    patchTicket(ticketId, (t) => ({
+      ...t,
+      dictamenes: [...t.dictamenes, dc],
+      activity: [...t.activity, activity('Dictamen de Convivencia emitido (pendiente de revisión de Dirección)')],
+    }));
+  };
+
+  const addIntervention = (ticketId: string, dictamenId: string, tipo: RespuestaTipo, text: string) => {
     const iv: Intervention = {
       id: uid('iv'),
+      dictamenId,
+      tipo,
       text: text.trim(),
       createdAt: new Date().toISOString(),
       authorId: me.id,
@@ -178,7 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     patchTicket(ticketId, (t) => ({
       ...t,
       interventions: [...t.interventions, iv],
-      activity: [...t.activity, activity('Nueva intervención de Dirección registrada')],
+      activity: [...t.activity, activity(`Lineamiento de Dirección sobre dictamen: ${tipo}`)],
     }));
   };
 
@@ -292,6 +313,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     resetDemo,
     createTicket,
     updateTicketStatus,
+    addDictamen,
     addIntervention,
     addInterview,
     promoteStudent,
