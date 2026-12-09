@@ -36,10 +36,8 @@ funciona en cualquier subdominio o subcarpeta sin configuración adicional del s
 
 ## Logo del colegio
 
-Guarde el logo como **`logo.png`** (idealmente cuadrado, fondo blanco o transparente) en la misma
-carpeta que `index.html` en Hostinger, o junto a `ARK-demo.html` en su PC. Aparece en la barra
-lateral y en la pantalla de acceso. Sin ese archivo se muestra el monograma "IL".
-Para incluirlo dentro del build, cópielo en `public/logo.png` antes de `npm run build`.
+La barra lateral y la pantalla de acceso muestran un espacio reservado ("LOGO") para el logo del colegio
+(componente `src/components/SchoolLogo.tsx`).
 
 ## Acceso (login de demostración)
 
