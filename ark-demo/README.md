@@ -79,7 +79,7 @@ La sesión se mantiene al recargar; el botón **Salir** vuelve a la pantalla de 
 
 ```
 src/
-  data/seed.ts          datos de ejemplo (84 estudiantes, 21 casos 2025–2026, adultos, usuarios)
+  data/seed.ts          datos de ejemplo (84 estudiantes, 20 incidentes de conducta 2025–2026, adultos, usuarios)
   lib/store.tsx         estado global + persistencia localStorage + router por hash
   lib/permissions.ts    catálogo de permisos y perfiles base
   lib/courses.ts        los 14 cursos fijos (letra A)

@@ -15,7 +15,7 @@ import { COURSES, courseLabel } from '../lib/courses';
 import { PERFIL_TEMPLATES } from '../lib/permissions';
 import { formatRut, toISODate } from '../lib/utils';
 
-export const DB_VERSION = 9;
+export const DB_VERSION = 10;
 
 /* ---------- PRNG determinista para datos reproducibles ---------- */
 function mulberry32(seed: number) {
@@ -268,20 +268,6 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       st: [[4, 1, 'Afectado/a']], ad: [['a3', 'Testigo']],
     },
     {
-      date: fixed(py, 10, 5, 9, 30), course: 11, cat: 'Vulneración de derechos', prio: 'Crítica', estado: 'Derivado', by: 'u2',
-      titulo: 'Sospecha de vulneración de derechos – derivación a OPD',
-      desc: 'Profesor jefe informa cambios conductuales, descuido en higiene y relato de situaciones complejas en el hogar. Se activa protocolo de vulneración de derechos.',
-      lugar: 'Sala de clases',
-      st: [[12, 3, 'Afectado/a']], ad: [['a8', 'Testigo']],
-      dic: [
-        { d: 0, conclusion: 'Se observan indicadores de posible vulneración de derechos informados por el profesor jefe.', medidas: 'Activar protocolo de vulneración de derechos; derivación a OPD dentro de 24 horas; acompañamiento de Psicología; confidencialidad absoluta.', resp: [{ d: 0, tipo: 'Visto bueno', text: 'Conforme. Resguardar confidencialidad absoluta e informar a Dirección cada avance.' }] },
-      ],
-      en: [
-        { d: 0, tipo: 'Alumno', ent: 's:12:3', motivo: 'Escucha activa', resumen: 'Se realiza entrevista de primera acogida sin indagar detalles, según protocolo.', acuerdos: 'Derivación a OPD. Acompañamiento de Psicología.', by: 'u2' },
-        { d: 1, tipo: 'Docente', ent: 'a:a8', motivo: 'Antecedentes del curso', resumen: 'El profesor describe baja en rendimiento e inasistencias desde agosto.', acuerdos: 'Registro semanal de asistencia y observaciones.', by: 'u2' },
-      ],
-    },
-    {
       date: fixed(py, 11, 12, 11, 45), course: 7, cat: 'Acoso escolar', prio: 'Media', estado: 'Cerrado', by: 'u3',
       titulo: 'Burlas reiteradas en clase de Educación Física',
       desc: 'El profesor de Educación Física informa burlas reiteradas hacia un estudiante durante actividades deportivas.',
@@ -289,6 +275,42 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       st: [[8, 5, 'Afectado/a'], [8, 0, 'Testigo']], ad: [['a2', 'Testigo']],
     },
     /* ---------------- Año en curso ---------------- */
+    {
+      date: fixed(py, 9, 2, 10, 5), course: 12, cat: 'Deshonestidad académica', prio: 'Media', estado: 'Cerrado', by: 'u3',
+      titulo: 'Copia en prueba de Química usando celular',
+      desc: 'Durante la prueba de Química el docente sorprende a un estudiante consultando respuestas en su celular. Se retira la prueba y el dispositivo.',
+      lugar: 'Sala 3° Medio A',
+      st: [[13, 4, 'Involucrado/a']], ad: [['a9', 'Testigo']],
+      dic: [
+        { d: 1, conclusion: 'Falta grave: deshonestidad académica en evaluación, reconocida por el estudiante.', medidas: 'Nueva evaluación en otra fecha según Reglamento de Evaluación; trabajo reflexivo sobre honestidad; registro en hoja de vida.', resp: [{ d: 2, tipo: 'Visto bueno', text: 'Conforme con lo propuesto, privilegiando el sentido formativo.' }] },
+      ],
+      en: [{ d: 1, tipo: 'Alumno', ent: 's:13:4', motivo: 'Descargos', resumen: 'Reconoce la falta y explica que estaba bajo presión por sus notas.', acuerdos: 'Rendir nueva evaluación y apoyo de UTP en planificación de estudio.', by: 'u2' }],
+    },
+    {
+      date: ago(16, 11, 40), course: 10, cat: 'Salida sin autorización', prio: 'Alta', estado: 'En seguimiento', by: 'u3',
+      titulo: 'Salida del establecimiento sin autorización en horario de clases',
+      desc: 'Dos estudiantes salen del colegio por el portón de servicio durante el tercer bloque y regresan 40 minutos después. Son detectados en el control de asistencia.',
+      lugar: 'Portón de servicio',
+      st: [[10, 0, 'Involucrado/a'], [10, 4, 'Involucrado/a']], ad: [['a4', 'Testigo']],
+      dic: [
+        { d: 1, conclusion: 'Falta grave: abandono del establecimiento sin autorización, con riesgo para la seguridad de las estudiantes.', medidas: 'Citación de apoderados; medida formativa; refuerzo del control en portón de servicio.', resp: [{ d: 2, tipo: 'Visto bueno', text: 'De acuerdo. Pido además revisar con Inspectoría el control del portón de servicio.' }] },
+      ],
+      en: [{ d: 2, tipo: 'Apoderado', ent: 'Apoderados de ambas estudiantes', motivo: 'Información de la falta', resumen: 'Se informa la situación y los riesgos. Las familias se comprometen a reforzar la norma en casa.', acuerdos: 'Firma de compromiso de las estudiantes.', by: 'u2' }],
+    },
+    {
+      date: ago(7, 10, 15), course: 11, cat: 'Uso indebido de celular', prio: 'Alta', estado: 'Abierto', by: 'u3',
+      titulo: 'Grabación y difusión de video de docente sin consentimiento',
+      desc: 'Una estudiante graba al profesor durante la clase y el video circula en redes sociales con comentarios burlescos.',
+      lugar: 'Sala 2° Medio A / redes sociales',
+      st: [[11, 3, 'Involucrado/a'], [11, 5, 'Testigo']], ad: [['a8', 'Afectado/a']],
+    },
+    {
+      date: ago(2, 8, 5), course: 4, cat: 'Agresión física', prio: 'Media', estado: 'Abierto', by: 'u3',
+      titulo: 'Golpes reiterados a compañera en la fila de ingreso',
+      desc: 'Un estudiante golpea reiteradamente en la espalda a una compañera mientras esperan en la fila de ingreso a la sala.',
+      lugar: 'Pasillo 1° Ciclo',
+      st: [[4, 2, 'Afectado/a'], [4, 5, 'Involucrado/a']], ad: [['a3', 'Testigo']],
+    },
     {
       date: ago(240, 12, 10), course: 8, cat: 'Conflicto entre pares', prio: 'Media', estado: 'Cerrado', by: 'u3',
       titulo: 'Discusión y empujones al cambio de hora',
@@ -347,14 +369,6 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       st: [[0, 2, 'Afectado/a']], ad: [['a11', 'Testigo']],
     },
     {
-      date: ago(2, 9, 10), course: 12, cat: 'Salud mental / Bienestar', prio: 'Alta', estado: 'Abierto', by: 'u2',
-      titulo: 'Crisis de angustia en clases',
-      desc: 'Estudiante presenta crisis de angustia durante evaluación. Es acompañado a enfermería y luego a Convivencia.',
-      lugar: 'Sala 3° Medio A',
-      st: [[12, 1, 'Afectado/a']], ad: [],
-      en: [{ d: 1, tipo: 'Alumno', ent: 's:12:1', motivo: 'Acogida', resumen: 'Refiere alta carga académica y problemas de sueño.', acuerdos: 'Derivación a Psicología y coordinación con UTP para calendario de evaluaciones.', by: 'u4' }],
-    },
-    {
       date: ago(9, 12, 55), course: 13, cat: 'Consumo de sustancias', prio: 'Alta', estado: 'En seguimiento', by: 'u3',
       titulo: 'Uso de vaporizador en baño de estudiantes',
       desc: 'Inspector sorprende a dos estudiantes utilizando vaporizador en el baño durante el recreo. Se retiene el dispositivo.',
@@ -372,14 +386,6 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       lugar: 'Patio y sala de clases',
       st: [[5, 3, 'Afectado/a'], [5, 0, 'Involucrado/a'], [5, 4, 'Involucrado/a']], ad: [],
       en: [{ d: 2, tipo: 'Alumno', ent: 's:5:3', motivo: 'Escucha', resumen: 'La estudiante relata sentirse sola en recreos.', acuerdos: 'Intervención de Orientación en el curso sobre inclusión.', by: 'u2' }],
-    },
-    {
-      date: ago(1, 15, 35), course: 3, cat: 'Situación familiar', prio: 'Alta', estado: 'Abierto', by: 'u3',
-      titulo: 'Apoderado intenta retirar a alumna sin autorización registrada',
-      desc: 'Apoderado no registrado como autorizado intenta retirar a la estudiante, generando discusión en portería. Existe medida de protección vigente informada por la madre.',
-      lugar: 'Portería',
-      st: [], ad: [['a6', 'Involucrado/a'], ['a3', 'Testigo']],
-      en: [{ d: 0, tipo: 'Apoderado', ent: 'Madre de la estudiante (apoderada titular)', motivo: 'Verificación de antecedentes', resumen: 'Presenta copia de resolución del Tribunal de Familia.', acuerdos: 'Actualizar registro de personas autorizadas para retiro.', by: 'u2' }],
     },
     {
       date: ago(30, 14, 15), course: 10, cat: 'Daño a pertenencias', prio: 'Media', estado: 'Cerrado', by: 'u3',
@@ -410,28 +416,11 @@ function buildTickets(cy: number, students: Student[], adults: Adult[], users: U
       st: [[7, 2, 'Involucrado/a']], ad: [],
     },
     {
-      date: ago(14, 10, 25), course: 2, cat: 'Accidente escolar', prio: 'Media', estado: 'Cerrado', by: 'u3',
-      titulo: 'Caída en patio con golpe en la cabeza',
-      desc: 'Estudiante cae corriendo en el patio y se golpea la cabeza. Se activa protocolo de accidente escolar y se llama al apoderado.',
-      lugar: 'Patio 1° Ciclo',
-      st: [[2, 4, 'Afectado/a']], ad: [['a3', 'Testigo']],
-    },
-    {
       date: ago(4, 13, 30), course: 6, cat: 'Hurto', prio: 'Media', estado: 'Abierto', by: 'u5',
       titulo: 'Pérdida de celular en sala de clases',
       desc: 'Estudiante informa que su celular desapareció de su mochila durante el almuerzo. Otra estudiante indica haber visto a un compañero cerca.',
       lugar: 'Sala 5° Básico A',
       st: [[6, 1, 'Afectado/a'], [6, 3, 'Testigo']], ad: [],
-    },
-    {
-      date: ago(45, 8, 30), course: 12, cat: 'Vulneración de derechos', prio: 'Alta', estado: 'Derivado', by: 'u2',
-      titulo: 'Seguimiento: inasistencias reiteradas',
-      desc: 'Estudiante con antecedente previo de vulneración acumula 40% de inasistencia. Se coordina con OPD y dupla psicosocial.',
-      lugar: '—',
-      st: [[12, 3, 'Afectado/a']], ad: [],
-      dic: [
-        { d: 1, conclusion: 'Ausentismo crítico (40 %) vinculado a antecedente previo de vulneración de derechos.', medidas: 'Coordinación con OPD y dupla psicosocial; visita domiciliaria.', resp: [{ d: 2, tipo: 'Visto bueno', text: 'Conforme. Mantener coordinación con la red de protección e informar mensualmente a Dirección.' }] },
-      ],
     },
     {
       date: ago(8, 13, 15), course: 1, cat: 'Conflicto entre apoderados', prio: 'Media', estado: 'En seguimiento', by: 'u3',

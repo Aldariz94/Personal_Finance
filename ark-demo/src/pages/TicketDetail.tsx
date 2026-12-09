@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CalendarDays,
@@ -6,46 +5,23 @@ import {
   History,
   Lock,
   MapPin,
-  MessageSquareText,
-  Plus,
   School,
   User as UserIcon,
 } from 'lucide-react';
 import { navigate, useStore } from '../lib/store';
 import { DictamenSection } from '../components/DictamenSection';
+import { InterviewLog } from '../components/InterviewLog';
 import { ParticipantsPanel } from '../components/ParticipantsPanel';
 import { ticketDate, ticketNumber } from '../lib/ticket';
 import { courseLabel } from '../lib/courses';
-import { ESTADOS, INTERVIEW_TIPOS, PRIORIDADES, type Estado, type InterviewTipo, type Prioridad } from '../types';
-import { Badge, Button, Card, CardHeader, EmptyState, EstadoBadge, Field, Input, NoAccess, PrioridadBadge, Select, Textarea } from '../components/ui';
-import { fmtDate, fmtDateTime, toLocalInput } from '../lib/utils';
-
-const TIPO_STYLE: Record<InterviewTipo, string> = {
-  Alumno: 'bg-brand-50 text-brand-800 ring-brand-200',
-  Apoderado: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  Docente: 'bg-gold-100 text-gold-700 ring-gold-300',
-};
+import { ESTADOS, PRIORIDADES, type Estado, type Prioridad } from '../types';
+import { Badge, Card, CardHeader, EstadoBadge, Field, NoAccess, PrioridadBadge, Select } from '../components/ui';
+import { fmtDate, fmtDateTime } from '../lib/utils';
 
 export function TicketDetail({ id }: { id: string }) {
-  const { db, can, visibleTickets, student, adult, updateTicketStatus, addInterview, notify } = useStore();
+  const { db, can, visibleTickets, updateTicketStatus, notify } = useStore();
   const ticket = visibleTickets.find((t) => t.id === id);
   const exists = db.tickets.some((t) => t.id === id);
-
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ tipo: 'Alumno' as InterviewTipo, entrevistado: '', fecha: toLocalInput(new Date()), motivo: '', resumen: '', acuerdos: '' });
-
-  const suggestions = useMemo(() => {
-    if (!ticket) return [] as string[];
-    const st = ticket.students.map((ts) => student(ts.studentId)).filter(Boolean);
-    const ad = ticket.adults.map((ta) => adult(ta.adultId)).filter(Boolean);
-    if (form.tipo === 'Alumno') return st.map((s) => `${s!.nombres} ${s!.apellidos}`);
-    if (form.tipo === 'Apoderado')
-      return [
-        ...ad.filter((a) => a!.tipo === 'Apoderado/a').map((a) => `${a!.nombre} (Apoderado/a)`),
-        ...st.map((s) => `Apoderado/a de ${s!.nombres.split(' ')[0]} ${s!.apellidos.split(' ')[0]}`),
-      ];
-    return ad.filter((a) => a!.tipo !== 'Apoderado/a').map((a) => `${a!.nombre} (${a!.tipo})`);
-  }, [ticket, form.tipo, student, adult]);
 
   if (!ticket) {
     return exists ? (
@@ -56,15 +32,6 @@ export function TicketDetail({ id }: { id: string }) {
   }
 
   const canSeeReserved = can('tickets.view_all') || can('directiva.intervene') || can('interviews.manage') || can('convivencia.dictamen');
-  const interviews = [...ticket.interviews].sort((a, b) => b.fecha.localeCompare(a.fecha));
-
-  const submitInterview = () => {
-    if (!form.entrevistado.trim() || !form.resumen.trim()) return notify('Complete al menos el entrevistado y el resumen.', 'error');
-    addInterview(ticket.id, { ...form, fecha: new Date(form.fecha).toISOString(), motivo: form.motivo.trim() || '—', acuerdos: form.acuerdos.trim() || '—' });
-    setForm({ tipo: 'Alumno', entrevistado: '', fecha: toLocalInput(new Date()), motivo: '', resumen: '', acuerdos: '' });
-    setShowForm(false);
-    notify('Entrevista agregada a la bitácora.');
-  };
 
   return (
     <div>
@@ -104,87 +71,7 @@ export function TicketDetail({ id }: { id: string }) {
         <div className="space-y-6 xl:col-span-2">
           <DictamenSection ticket={ticket} canSeeReserved={canSeeReserved} />
 
-          {/* Entrevistas */}
-          <Card>
-            <CardHeader
-              icon={<MessageSquareText className="h-5 w-5" />}
-              title="Bitácora de Entrevistas"
-              subtitle="Registro cronológico con alumnos, apoderados y docentes"
-              action={
-                can('interviews.manage') && (
-                  <Button size="sm" variant={showForm ? 'secondary' : 'primary'} onClick={() => setShowForm((s) => !s)}>
-                    <Plus className="h-4 w-4" /> {showForm ? 'Cancelar' : 'Nueva entrevista'}
-                  </Button>
-                )
-              }
-            />
-            {showForm && (
-              <div className="border-b border-slate-100 bg-slate-50 p-5">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <Field label="Tipo de entrevista" required>
-                    <Select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as InterviewTipo, entrevistado: '' })}>
-                      {INTERVIEW_TIPOS.map((t) => (
-                        <option key={t}>{t}</option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="Entrevistado/a" required className="sm:col-span-2">
-                    <Input list="entrevistados" value={form.entrevistado} onChange={(e) => setForm({ ...form, entrevistado: e.target.value })} placeholder="Seleccione o escriba un nombre" />
-                    <datalist id="entrevistados">
-                      {suggestions.map((s) => (
-                        <option key={s} value={s} />
-                      ))}
-                    </datalist>
-                  </Field>
-                  <Field label="Fecha y hora" required>
-                    <Input type="datetime-local" value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })} />
-                  </Field>
-                  <Field label="Motivo" className="sm:col-span-2">
-                    <Input value={form.motivo} onChange={(e) => setForm({ ...form, motivo: e.target.value })} placeholder="Ej: Relato de los hechos, contención, información de medidas…" />
-                  </Field>
-                  <Field label="Resumen de la entrevista" required className="sm:col-span-3">
-                    <Textarea value={form.resumen} onChange={(e) => setForm({ ...form, resumen: e.target.value })} />
-                  </Field>
-                  <Field label="Acuerdos y compromisos" className="sm:col-span-3">
-                    <Textarea className="min-h-[60px]" value={form.acuerdos} onChange={(e) => setForm({ ...form, acuerdos: e.target.value })} />
-                  </Field>
-                </div>
-                <div className="mt-4 flex justify-end">
-                  <Button onClick={submitInterview}>Guardar entrevista</Button>
-                </div>
-              </div>
-            )}
-            <div className="p-5">
-              {!canSeeReserved ? (
-                <p className="flex items-center gap-2 text-sm text-slate-500">
-                  <Lock className="h-4 w-4" /> {ticket.interviews.length} entrevista(s) registrada(s). Contenido reservado.
-                </p>
-              ) : interviews.length === 0 ? (
-                <EmptyState icon={<MessageSquareText className="h-6 w-6" />} title="Sin entrevistas registradas" />
-              ) : (
-                <ol className="relative space-y-5 border-l-2 border-slate-100 pl-6">
-                  {interviews.map((iv) => (
-                    <li key={iv.id} className="relative">
-                      <span className="absolute -left-[33px] top-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-brand-600 ring-2 ring-brand-100" />
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge className={TIPO_STYLE[iv.tipo]}>Entrevista {iv.tipo}</Badge>
-                        <span className="text-xs text-slate-500">{fmtDateTime(iv.fecha)}</span>
-                      </div>
-                      <p className="mt-1.5 text-sm font-semibold text-slate-900">{iv.entrevistado}</p>
-                      <p className="text-xs text-slate-500">Motivo: {iv.motivo}</p>
-                      <p className="mt-2 text-sm leading-relaxed text-slate-700">{iv.resumen}</p>
-                      {iv.acuerdos && iv.acuerdos !== '—' && (
-                        <p className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                          <strong>Acuerdos:</strong> {iv.acuerdos}
-                        </p>
-                      )}
-                      <p className="mt-1.5 text-xs text-slate-400">Responsable: {iv.responsableName}</p>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-          </Card>
+          <InterviewLog ticket={ticket} canSeeReserved={canSeeReserved} />
         </div>
 
         <div className="space-y-6">
