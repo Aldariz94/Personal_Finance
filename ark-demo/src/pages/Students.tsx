@@ -5,6 +5,7 @@ import { COURSES, courseName, LAST_COURSE } from '../lib/courses';
 import type { Rol, Student, Ticket } from '../types';
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, EstadoBadge, Input, Modal, NoAccess, PageHeader, PrioridadBadge, RolBadge, Select, Tabs } from '../components/ui';
 import { cx, fmtDate, normalizeRut, normalizeText } from '../lib/utils';
+import { ticketNumber } from '../lib/ticket';
 
 function age(iso: string) {
   const b = new Date(`${iso}T12:00:00`);
@@ -125,7 +126,7 @@ function TicketTable({ rows, family }: { rows: Row[]; family?: boolean }) {
           <a href={`#/tickets/${t.id}`} className="block rounded-lg border border-slate-200 p-4 transition hover:border-brand-200 hover:bg-slate-50">
             <div className="flex flex-wrap items-center gap-2">
               <Badge className="bg-brand-800 text-white ring-brand-800">{courseLabel}</Badge>
-              <span className="font-mono text-xs text-slate-500">{t.folio}</span>
+              <span className="text-xs font-medium text-slate-600">{ticketNumber(t)}</span>
               <span className="text-xs text-slate-500">· {fmtDate(t.fechaIncidente)}</span>
             </div>
             <p className="mt-2 text-sm font-medium text-slate-900">{t.titulo}</p>

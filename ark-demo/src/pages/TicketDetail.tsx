@@ -10,15 +10,15 @@ import {
   Plus,
   School,
   User as UserIcon,
-  UserRound,
-  Users,
 } from 'lucide-react';
 import { navigate, useStore } from '../lib/store';
 import { DictamenSection } from '../components/DictamenSection';
+import { ParticipantsPanel } from '../components/ParticipantsPanel';
+import { ticketDate, ticketNumber } from '../lib/ticket';
 import { courseLabel } from '../lib/courses';
 import { ESTADOS, INTERVIEW_TIPOS, PRIORIDADES, type Estado, type InterviewTipo, type Prioridad } from '../types';
-import { Avatar, Badge, Button, Card, CardHeader, EmptyState, EstadoBadge, Field, Input, NoAccess, PrioridadBadge, RolBadge, Select, Textarea } from '../components/ui';
-import { cx, fmtDate, fmtDateTime, toLocalInput } from '../lib/utils';
+import { Badge, Button, Card, CardHeader, EmptyState, EstadoBadge, Field, Input, NoAccess, PrioridadBadge, Select, Textarea } from '../components/ui';
+import { fmtDate, fmtDateTime, toLocalInput } from '../lib/utils';
 
 const TIPO_STYLE: Record<InterviewTipo, string> = {
   Alumno: 'bg-brand-50 text-brand-800 ring-brand-200',
@@ -75,7 +75,8 @@ export function TicketDetail({ id }: { id: string }) {
       {/* Encabezado */}
       <Card className="mb-6 p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">{ticket.folio}</span>
+          <span className="rounded-md bg-brand-800 px-2 py-0.5 text-xs font-semibold text-white">{ticketNumber(ticket)}</span>
+          <span className="text-xs text-slate-500">Abierto el {ticketDate(ticket)}</span>
           <PrioridadBadge prioridad={ticket.prioridad} />
           <EstadoBadge estado={ticket.estado} />
           <Badge className="bg-white text-slate-600 ring-slate-200">{ticket.categoria}</Badge>
@@ -96,6 +97,7 @@ export function TicketDetail({ id }: { id: string }) {
           </span>
         </div>
         <p className="mt-4 whitespace-pre-line rounded-lg bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">{ticket.descripcion}</p>
+        <ParticipantsPanel ticket={ticket} />
       </Card>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -223,83 +225,6 @@ export function TicketDetail({ id }: { id: string }) {
                   <Lock className="h-3.5 w-3.5" /> Solo lectura para su perfil.
                 </p>
               )}
-            </div>
-          </Card>
-
-          {/* Participantes */}
-          <Card>
-            <CardHeader icon={<Users className="h-5 w-5" />} title="Participantes" subtitle={`${ticket.students.length} estudiante(s) · ${ticket.adults.length} adulto(s)`} />
-            <div className="p-5">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Estudiantes</p>
-              {ticket.students.length === 0 && <p className="text-xs text-slate-500">Sin estudiantes asociados.</p>}
-              <ul className="space-y-2">
-                {ticket.students.map((ts) => {
-                  const s = student(ts.studentId);
-                  if (!s) return null;
-                  const inner = (
-                    <>
-                      <Avatar name={`${s.nombres} ${s.apellidos}`} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <p className={cx('truncate text-sm font-medium', can('students.view') ? 'text-brand-800 group-hover:underline' : 'text-slate-900')}>
-                          {s.nombres} {s.apellidos}
-                        </p>
-                        <p className="truncate text-xs text-slate-500">
-                          {s.rut} · {ts.courseLabel}
-                        </p>
-                      </div>
-                      <RolBadge rol={ts.rol} />
-                    </>
-                  );
-                  return (
-                    <li key={ts.studentId}>
-                      {can('students.view') ? (
-                        <a href={`#/estudiantes/${s.id}`} className="group flex items-center gap-3 rounded-lg p-2 hover:bg-slate-50" title="Ver Hoja de Vida">
-                          {inner}
-                        </a>
-                      ) : (
-                        <div className="flex items-center gap-3 p-2">{inner}</div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-
-              <p className="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Adultos / Apoderados</p>
-              {ticket.adults.length === 0 && <p className="text-xs text-slate-500">Sin adultos asociados.</p>}
-              <ul className="space-y-2">
-                {ticket.adults.map((ta) => {
-                  const a = adult(ta.adultId);
-                  if (!a) return null;
-                  const linked = a.linkedStudentId ? student(a.linkedStudentId) : undefined;
-                  return (
-                    <li key={ta.adultId} className="flex items-center gap-3 p-2">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-                        <UserRound className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-slate-900">{a.nombre}</p>
-                        <p className="truncate text-xs text-slate-500">
-                          {a.tipo}
-                          {a.detalle && ` · ${a.detalle}`}
-                        </p>
-                        {linked && (
-                          <p className="truncate text-xs text-emerald-700">
-                            Apoderado/a de:{' '}
-                            {can('students.view') ? (
-                              <a className="font-medium hover:underline" href={`#/estudiantes/${linked.id}`}>
-                                {linked.nombres} {linked.apellidos}
-                              </a>
-                            ) : (
-                              `${linked.nombres} ${linked.apellidos}`
-                            )}
-                          </p>
-                        )}
-                      </div>
-                      <RolBadge rol={ta.rol} />
-                    </li>
-                  );
-                })}
-              </ul>
             </div>
           </Card>
 

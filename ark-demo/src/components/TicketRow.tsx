@@ -1,5 +1,6 @@
-import { ChevronRight, Gavel, MessageSquareText, Stamp } from 'lucide-react';
-import { pendingDictamenes } from '../lib/dictamen';
+import { AlertTriangle, ChevronRight, Gavel, MessageSquareText, Stamp } from 'lucide-react';
+import { openJointReviews, unreviewedDictamenes } from '../lib/dictamen';
+import { ticketDate, ticketNumber } from '../lib/ticket';
 import type { Ticket } from '../types';
 import { courseLabel } from '../lib/courses';
 import { useStore } from '../lib/store';
@@ -14,8 +15,8 @@ export function participantsSummary(t: Ticket, studentName: (id: string) => stri
 
 export function TicketRow({ t }: { t: Ticket }) {
   const { student, adult, can } = useStore();
-  const pend = pendingDictamenes(t).length;
-  const showReserved = can('tickets.view_all') || can('directiva.intervene') || can('convivencia.dictamen');
+  const sinNota = can('directiva.intervene') && unreviewedDictamenes(t).length > 0;
+  const conjunta = (can('directiva.intervene') || can('convivencia.dictamen')) && openJointReviews(t).length > 0;
   const sName = (id: string) => {
     const s = student(id);
     return s ? `${s.nombres.split(' ')[0]} ${s.apellidos.split(' ')[0]}` : '—';
@@ -25,12 +26,19 @@ export function TicketRow({ t }: { t: Ticket }) {
     <a href={`#/tickets/${t.id}`} className="group flex items-center gap-4 px-5 py-3.5 transition hover:bg-slate-50">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs font-medium text-slate-500">{t.folio}</span>
+          <span className="text-xs font-medium tabular-nums text-slate-500">
+            {ticketDate(t)} · <span className="font-semibold text-slate-700">{ticketNumber(t)}</span>
+          </span>
           <PrioridadBadge prioridad={t.prioridad} />
           <EstadoBadge estado={t.estado} />
-          {showReserved && pend > 0 && (
+          {conjunta && (
             <Badge className="bg-amber-50 text-amber-800 ring-amber-300">
-              <Gavel className="h-3 w-3" /> Dictamen por revisar
+              <AlertTriangle className="h-3 w-3" /> Revisar en conjunto
+            </Badge>
+          )}
+          {sinNota && (
+            <Badge className="bg-brand-50 text-brand-800 ring-brand-200">
+              <Gavel className="h-3 w-3" /> Dictamen nuevo
             </Badge>
           )}
         </div>
@@ -40,10 +48,10 @@ export function TicketRow({ t }: { t: Ticket }) {
         </p>
       </div>
       <div className="hidden shrink-0 flex-col items-end gap-1 text-xs text-slate-500 sm:flex">
-        <span>{fmtDate(t.fechaIncidente)}</span>
+        <span>Incidente: {fmtDate(t.fechaIncidente)}</span>
         <span className="flex items-center gap-2">
           {t.interventions.length > 0 && (
-            <span className="flex items-center gap-0.5 text-gold-700" title="Lineamientos de Dirección">
+            <span className="flex items-center gap-0.5 text-gold-700" title="Notas de Dirección">
               <Stamp className="h-3.5 w-3.5" />
               {t.interventions.length}
             </span>

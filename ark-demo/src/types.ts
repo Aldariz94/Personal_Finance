@@ -13,8 +13,8 @@ export const PRIORIDADES: Prioridad[] = ['Baja', 'Media', 'Alta', 'Crítica'];
 export type InterviewTipo = 'Alumno' | 'Apoderado' | 'Docente';
 export const INTERVIEW_TIPOS: InterviewTipo[] = ['Alumno', 'Apoderado', 'Docente'];
 
-export type RespuestaTipo = 'Ratifica' | 'Recomienda ajustes' | 'Observación';
-export const RESPUESTA_TIPOS: RespuestaTipo[] = ['Ratifica', 'Recomienda ajustes', 'Observación'];
+export type RespuestaTipo = 'Visto bueno' | 'Revisar en conjunto' | 'Observación';
+export const RESPUESTA_TIPOS: RespuestaTipo[] = ['Visto bueno', 'Revisar en conjunto', 'Observación'];
 
 export type Permission =
   | 'dashboard.view'
@@ -32,7 +32,7 @@ export type Permission =
   | 'users.delete'
   | 'permissions.manage';
 
-export type Perfil = 'Directora' | 'Encargada de Convivencia' | 'Inspector / Informante' | 'Personalizado';
+export type Perfil = 'Directora' | 'Encargada de Convivencia' | 'Inspector General' | 'Inspector / Informante' | 'Personalizado';
 
 export interface CourseYear {
   year: number;
@@ -83,12 +83,15 @@ export interface Dictamen {
   authorCargo: string;
 }
 
-/** Lineamiento de Dirección en respuesta a un dictamen de Convivencia. */
+/** Nota de Dirección sobre un dictamen de Convivencia (no modifica el dictamen). */
 export interface Intervention {
   id: string;
   dictamenId: string;
   tipo: RespuestaTipo;
   text: string;
+  /** Para 'Revisar en conjunto': cuándo y quién marcó la revisión como realizada. */
+  resueltaAt?: string;
+  resueltaPor?: string;
   createdAt: string;
   authorId: string;
   authorName: string;
@@ -116,7 +119,8 @@ export interface ActivityEntry {
 
 export interface Ticket {
   id: string;
-  folio: string;
+  /** Número correlativo único del caso. */
+  numero: number;
   titulo: string;
   categoria: string;
   descripcion: string;

@@ -6,6 +6,7 @@ import { ESTADOS, PRIORIDADES } from '../types';
 import { Button, Card, EmptyState, Input, NoAccess, PageHeader, Select } from '../components/ui';
 import { TicketRow } from '../components/TicketRow';
 import { normalizeRut, normalizeText } from '../lib/utils';
+import { ticketDate } from '../lib/ticket';
 
 export function Tickets() {
   const { can, visibleTickets, student, adult } = useStore();
@@ -37,7 +38,8 @@ export function Tickets() {
       if (prioridad && t.prioridad !== prioridad) return false;
       if (anio && t.year !== Number(anio)) return false;
       if (!nq) return true;
-      if (normalizeText(t.folio).includes(nq) || normalizeText(t.titulo).includes(nq) || normalizeText(t.categoria).includes(nq)) return true;
+      if (/^(n°?\s*)?\d+$/.test(nq) && t.numero === Number(nq.replace(/\D/g, ''))) return true;
+      if (ticketDate(t).includes(q.trim()) || normalizeText(t.titulo).includes(nq) || normalizeText(t.categoria).includes(nq)) return true;
       const studentHit = t.students.some((ts) => {
         const s = student(ts.studentId);
         if (!s) return false;
@@ -89,7 +91,7 @@ export function Tickets() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input className="pl-9" placeholder="Buscar por alumno, RUT, folio o título…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input className="pl-9" placeholder="Alumno, RUT, N° de caso o título…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <Select value={curso} onChange={(e) => setCurso(e.target.value)} aria-label="Curso">
             <option value="">Curso: todos</option>

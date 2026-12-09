@@ -57,6 +57,7 @@ interface Store {
   updateTicketStatus: (ticketId: string, patch: { estado?: Estado; prioridad?: Prioridad }) => void;
   addDictamen: (ticketId: string, conclusion: string, medidas: string) => void;
   addIntervention: (ticketId: string, dictamenId: string, tipo: RespuestaTipo, text: string) => void;
+  resolveJointReview: (ticketId: string, interventionId: string) => void;
   addInterview: (ticketId: string, data: Omit<Interview, 'id' | 'responsableId' | 'responsableName'>) => void;
   promoteStudent: (studentId: string, mode: 'promote' | 'repeat') => string;
   undoPromotion: (studentId: string) => void;
@@ -123,12 +124,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const createdAt = new Date().toISOString();
     const year = Number(input.fechaIncidente.slice(0, 4));
     const newAdults: Adult[] = input.newAdults.map((n) => ({ ...n.adult, id: uid('a') }));
-    const maxSeq = db.tickets
-      .filter((t) => t.year === year)
-      .reduce((m, t) => Math.max(m, Number(t.folio.split('-')[2]) || 0), 0);
+    const maxNum = db.tickets.reduce((m, t) => Math.max(m, t.numero), 0);
     const ticket: Ticket = {
       id: uid('t'),
-      folio: `ARK-${year}-${String(maxSeq + 1).padStart(4, '0')}`,
+      numero: maxNum + 1,
       titulo: input.titulo.trim(),
       categoria: input.categoria,
       descripcion: input.descripcion.trim(),
@@ -181,7 +180,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     patchTicket(ticketId, (t) => ({
       ...t,
       dictamenes: [...t.dictamenes, dc],
-      activity: [...t.activity, activity('Dictamen de Convivencia emitido (pendiente de revisión de Dirección)')],
+      activity: [...t.activity, activity('Dictamen de Convivencia emitido')],
     }));
   };
 
@@ -199,9 +198,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     patchTicket(ticketId, (t) => ({
       ...t,
       interventions: [...t.interventions, iv],
-      activity: [...t.activity, activity(`Lineamiento de Dirección sobre dictamen: ${tipo}`)],
+      activity: [...t.activity, activity(`Nota de Dirección sobre dictamen: ${tipo}`)],
     }));
   };
+
+  const resolveJointReview = (ticketId: string, interventionId: string) =>
+    patchTicket(ticketId, (t) => ({
+      ...t,
+      interventions: t.interventions.map((i) => (i.id === interventionId ? { ...i, resueltaAt: new Date().toISOString(), resueltaPor: me.nombre } : i)),
+      activity: [...t.activity, activity('Revisión conjunta con Dirección marcada como realizada')],
+    }));
 
   const addInterview: Store['addInterview'] = (ticketId, data) => {
     const iv: Interview = { ...data, id: uid('en'), responsableId: me.id, responsableName: me.nombre };
@@ -315,6 +321,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateTicketStatus,
     addDictamen,
     addIntervention,
+    resolveJointReview,
     addInterview,
     promoteStudent,
     undoPromotion,

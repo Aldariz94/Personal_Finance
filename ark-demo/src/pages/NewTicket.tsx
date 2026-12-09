@@ -4,6 +4,7 @@ import { navigate, useStore, type NewTicketInput } from '../lib/store';
 import { COURSES, courseName } from '../lib/courses';
 import { ADULT_TIPOS, PRIORIDADES, ROLES, type Adult, type AdultTipo, type Prioridad, type Rol } from '../types';
 import { Avatar, Badge, Button, Card, CardHeader, Field, Input, NoAccess, PageHeader, RolBadge, Select, Tabs, Textarea } from '../components/ui';
+import { ticketNumber } from '../lib/ticket';
 import { cx, isValidRut, normalizeRut, normalizeText, toISODate } from '../lib/utils';
 
 export const CATEGORIAS = [
@@ -141,7 +142,7 @@ export function NewTicket() {
       newAdults: adults.filter((a) => !a.existingId).map((a) => ({ adult: a.adult, rol: a.rol })),
     };
     const t = createTicket(input);
-    notify(`Ticket ${t.folio} creado correctamente.`);
+    notify(`Caso ${ticketNumber(t)} creado correctamente.`);
     navigate(`/tickets/${t.id}`);
   };
 

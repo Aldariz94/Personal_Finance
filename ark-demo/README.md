@@ -44,6 +44,7 @@ La barra lateral y la pantalla de acceso muestran un espacio reservado ("LOGO") 
 La pantalla de inicio de sesión viene con los datos ya completados; basta con presionar **Ingresar**:
 
 - Correo: `direccion@inmaculadadelourdes.cl` (Directora, Marcela Burgos)
+- Otros: `convivencia@…` (Encargada), `inspectorgeneral@…` (Inspector General), `inspectoria@…` (Inspector)
 - Contraseña: `Ark2026!`
 
 El login es simulado: acepta cualquier contraseña y entra con el usuario cuyo correo coincida
@@ -53,10 +54,11 @@ La sesión se mantiene al recargar; el botón **Salir** vuelve a la pantalla de 
 ## Guion sugerido para la demo
 
 1. **Directora** → Dashboard: KPIs, alerta de casos críticos, distribución por nivel/curso.
-2. Aviso dorado **"Dictámenes de Convivencia por revisar"** → abrir el caso. La Encargada de Convivencia
-   ya emitió su dictamen (conclusión + medidas propuestas); la Directora deja su **Lineamiento de Dirección**
-   sobre ese dictamen: *Ratifica*, *Recomienda ajustes* u *Observación* (firma automática con fecha/hora).
-   Agregar también una **entrevista** a la bitácora.
+2. Aviso **"Nuevos dictámenes de Convivencia"** → abrir el caso. Arriba se ven los **participantes agrupados
+   por rol** (Afectado/a, Involucrado/a, Testigo), estudiantes y adultos/apoderados. El **dictamen** lo emite
+   Convivencia Escolar (Encargada o Inspector General); la Directora no lo modifica: agrega una
+   **Nota de Dirección** (*Visto bueno* u *Observación*) o una alerta **Revisar en conjunto**, que la
+   Encargada ve en su dashboard y marca como realizada. Agregar también una **entrevista** a la bitácora.
 3. Clic en la estudiante afectada → **Hoja de Vida**: el caso de 2025 aparece como
    "6° Básico A - 2025" y el actual como "7° Básico A - 2026". Ver la pestaña
    **Antecedentes de Apoderados / Familia** (conflicto de su apoderada con una docente,

@@ -15,7 +15,7 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: 'tickets.manage', label: 'Gestionar tickets', descripcion: 'Cambiar estado y prioridad de los casos', grupo: 'Tickets' },
   { key: 'interviews.manage', label: 'Registrar entrevistas', descripcion: 'Agregar entrevistas a la bitácora del caso', grupo: 'Seguimiento' },
   { key: 'convivencia.dictamen', label: 'Emitir dictamen de convivencia', descripcion: 'Registrar conclusiones y medidas propuestas del caso', grupo: 'Seguimiento' },
-  { key: 'directiva.intervene', label: 'Lineamiento de Dirección', descripcion: 'Ratificar o recomendar sobre el dictamen de Convivencia', grupo: 'Seguimiento' },
+  { key: 'directiva.intervene', label: 'Nota de Dirección', descripcion: 'Visto bueno, observación o alerta de revisión conjunta sobre dictámenes', grupo: 'Seguimiento' },
   { key: 'students.view', label: 'Ver Hoja de Vida', descripcion: 'Consultar historial longitudinal de estudiantes', grupo: 'Estudiantes' },
   { key: 'students.promote', label: 'Promover / cambiar curso', descripcion: 'Simular promoción o repitencia de año escolar', grupo: 'Estudiantes' },
   { key: 'users.view', label: 'Ver usuarios', descripcion: 'Consultar la lista de usuarios y sus permisos', grupo: 'Administración' },
@@ -27,7 +27,7 @@ export const PERMISSIONS: PermissionDef[] = [
 export const ALL_PERMISSIONS: Permission[] = PERMISSIONS.map((p) => p.key);
 
 export const PERFIL_TEMPLATES: Record<Exclude<Perfil, 'Personalizado'>, Permission[]> = {
-  // La Directora no emite dictámenes: revisa y deja lineamientos sobre lo que dictamina Convivencia.
+  // El dictamen es de Convivencia Escolar: la Directora no dictamina, deja notas o alertas de revisión conjunta.
   Directora: ALL_PERMISSIONS.filter((p) => p !== 'convivencia.dictamen'),
   'Encargada de Convivencia': [
     'dashboard.view',
@@ -41,10 +41,20 @@ export const PERFIL_TEMPLATES: Record<Exclude<Perfil, 'Personalizado'>, Permissi
     'students.promote',
     'users.view',
   ],
+  'Inspector General': [
+    'dashboard.view',
+    'tickets.create',
+    'tickets.view_own',
+    'tickets.view_all',
+    'tickets.manage',
+    'interviews.manage',
+    'convivencia.dictamen',
+    'students.view',
+  ],
   'Inspector / Informante': ['tickets.create', 'tickets.view_own'],
 };
 
-export const PERFILES: Perfil[] = ['Directora', 'Encargada de Convivencia', 'Inspector / Informante', 'Personalizado'];
+export const PERFILES: Perfil[] = ['Directora', 'Encargada de Convivencia', 'Inspector General', 'Inspector / Informante', 'Personalizado'];
 
 export function templateFor(perfil: Perfil): Permission[] | null {
   return perfil === 'Personalizado' ? null : [...PERFIL_TEMPLATES[perfil]];
